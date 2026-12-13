@@ -139,17 +139,45 @@
   .btn-a.secondary { background: var(--grey-bg); color: var(--ink); }
   .follow-txt { font-size: .8rem; color: var(--muted); }
   @media (max-width: 560px) { .row.stack { grid-template-columns: 1fr; } }
+  /* Mobile first */
+  .head-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .head-row .unit-toggle { margin: 8px 0 0; flex: none; }
+  .unit-toggle button { min-height: 40px; min-width: 48px; }
+  main { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  .bottom-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; gap: 10px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    background: rgba(247,246,243,.92); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-top: 1px solid var(--line); max-width: 640px; margin: 0 auto; }
+  .bottom-bar button { min-height: 52px; font-weight: 700; font-size: 1.05rem; border-radius: 14px; }
+  .bb-main { flex: 1; background: var(--accent); color: #fff; }
+  .bb-side { flex: 0 0 auto; background: #fff; color: var(--ink); border: 1px solid var(--line); padding: 0 20px; }
+  .link { min-height: 40px; min-width: 44px; }
+  .follow { font-size: 16px; min-height: 40px; }
+  .check { min-height: 44px; }
+  .check input { width: 22px; height: 22px; }
+  .row > div, .reading .meta { min-width: 0; }
+  .reading .meta { flex: 1; overflow-wrap: anywhere; }
+  .temp { min-width: 64px; }
+  input[type="date"], input[type="datetime-local"] { min-width: 0; max-width: 100%; }
+  @media (max-width: 420px) {
+    main { padding-left: 12px; padding-right: 12px; }
+    header p { font-size: .88rem; margin-bottom: 12px; }
+    .card { padding: 14px; }
+    .thermo-hero { gap: 14px; }
+    #thermo-big { flex-basis: 128px; height: 270px; }
+    .thermo-verdict .big { font-size: 1.8rem; }
+    .row { gap: 8px; }
+  }
+  @media print { .bottom-bar { display: none !important; } }
 </style>
 <script>if (location.hash.startsWith("#share=")) document.documentElement.classList.add("landlord");</script>
 </head>
 <body>
 <main>
   <header>
-    <h1>Heat Receipts</h1>
-    <p>Free, private proof your apartment is too cold. Record its temperature, see when it breaks the city's heat rules, and print a dated log for 311, your landlord or housing court.</p>
+    <div class="head-row"><h1>Heat Receipts</h1>
     <div class="unit-toggle" role="group" aria-label="Temperature unit">
       <button type="button" data-unit="F">°F</button><button type="button" data-unit="C">°C</button>
-    </div>
+    </div></div>
+    <p>Free, private proof your apartment is too cold. Record its temperature, see when it breaks the city's heat rules, and print a dated log for 311, your landlord or housing court.</p>
   </header>
 
   <section class="card landlord-only ll-banner" aria-labelledby="ll-h">
@@ -344,6 +372,13 @@
   </footer>
 </main>
 
+<nav class="bottom-bar tenant-only" aria-label="Quick actions">
+  <button type="button" class="bb-main" id="bb-log">＋ Log reading</button>
+  <button type="button" class="bb-side" id="bb-share">Share</button>
+</nav>
+<nav class="bottom-bar landlord-only" aria-label="Quick actions">
+  <button type="button" class="bb-main" id="bb-reply">Reply to the tenant</button>
+</nav>
 <div id="printable"></div>
 <dialog id="zoom"><img id="zoom-img" alt="Thermometer photo, full size"></dialog>
 
@@ -1076,7 +1111,7 @@
     const out = shown.outside == null ? `<div class="out"><div class="src">Outside</div><b>Not recorded</b></div>`
       : `<div class="out"><div class="src">Outside</div><b>${deg(shown.outside)}</b><div class="src">${esc(shown.outsideSource ? (shown.outsideSource === "Entered by tenant" ? "Typed in" : "From " + shown.outsideSource) : "")}</div></div>`;
     $("thermo-verdict").innerHTML = `<div class="src">Inside${isLatest ? " · latest" : ""}</div><div class="big ${c.status}">${deg(shown.inside)}</div>
-      <div class="src">${inSrc} · ${fmt(shown.when)}</div>${out}`;
+      <div class="src">${inSrc} · ${new Date(shown.when).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</div>${out}`;
     $("thermo-law").innerHTML = law;
     const recent = [...readings].sort((a, b) => new Date(a.when) - new Date(b.when)).slice(-14);
     $("thermo-row-h").hidden = recent.length < 2;
@@ -1292,6 +1327,10 @@
   $("reply-when").addEventListener("input", updateReply);
   $("reply-note").addEventListener("input", updateReply);
   $("reply-copy").addEventListener("click", () => navigator.clipboard.writeText($("reply-text").textContent).catch(() => {}));
+  const goTo = (id) => $(id).scrollIntoView({ behavior: "smooth", block: "start" });
+  $("bb-log").addEventListener("click", () => { goTo("log-h"); setTimeout(() => $("inside").focus({ preventScroll: true }), 450); });
+  $("bb-share").addEventListener("click", () => goTo("share-h"));
+  $("bb-reply").addEventListener("click", () => goTo("reply-h"));
   $("ll-own").addEventListener("click", (e) => { e.preventDefault(); location.href = location.pathname; });
 
   window.addEventListener("hashchange", () => { if (location.hash.startsWith("#share=") !== readOnly) location.reload(); });
