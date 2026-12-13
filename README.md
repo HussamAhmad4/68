@@ -4,7 +4,16 @@ Free, private proof that your NYC apartment is too cold.
 
 New York City logged about 250,000 heat complaints between July 2024 and June 2025, more than double the 2016 number ([City Limits](https://citylimits.org/no-heat-complaints-in-nyc-apartments-hit-new-highs-last-year-heres-how-to-get-help/)). To prove a violation, tenants are told to keep a handwritten log of temperatures and times. The official tool is still a [printable PDF](https://www.nyc.gov/assets/mayorspeu/downloads/pdf/heat-and-hot-water-log.pdf). Heat Receipts turns that paper form into an app that runs on your phone.
 
-![Heat Receipts thermometer view](docs/thermometer.png)
+<table>
+  <tr>
+    <td align="center"><img src="docs/mobile.png" width="220" alt="Tenant home screen on a small iPhone"><br><sub>Tenant view</sub></td>
+    <td align="center"><img src="docs/thermometer.png" width="220" alt="3D thermometer with legal minimum and recent readings"><br><sub>Tap the thermometer</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/landlord-view.png" width="220" alt="Landlord's view-only page"><br><sub>Landlord's shared view</sub></td>
+    <td align="center"><img src="docs/landlord-reply.png" width="220" alt="Landlord reply options"><br><sub>Landlord replies</sub></td>
+  </tr>
+</table>
 
 ## What it does
 
@@ -15,8 +24,10 @@ New York City logged about 250,000 heat complaints between July 2024 and June 20
 - **Tracks what happened next.** Mark each problem as told to the landlord, reported to 311, inspected, or fixed, at any time.
 - **Writes the complaint for you.** It drafts a 311 message or a letter to your landlord from your readings.
 - **Shows it at a glance.** An interactive 3D thermometer (built with [three.js](https://threejs.org)) shows your latest inside temperature next to the outside temperature and where each came from. Spin it with a finger; tap it to see the legal minimum ring and a row of recent readings. Red means too cold.
+- **Share with your landlord.** Send a link that opens your log in view-only mode with the 3D thermometer. The landlord can reply that a repair is on the way, that the heat is fixed, or that they'd like to inspect. The log travels inside the link, so nothing is uploaded.
+- **Built for phones.** Big buttons in thumb reach, no sideways scrolling, and it works on the smallest iPhones.
 - **°F or °C.** Shows Fahrenheit by default, with a one-tap switch to Celsius. Every temperature is labeled with its unit.
-- **Private by design.** Readings and photos stay on your device and nothing is uploaded. You can back up to a file and restore it.
+- **Private by design.** Readings and photos stay on your device and nothing is uploaded, unless you choose to share a link. You can back up to a file and restore it.
 - **Installs like an app** and works offline.
 
 ## Run it
