@@ -10,6 +10,7 @@ New York City logged about 250,000 heat complaints between July 2024 and June 20
 - **Fills in the outside temperature** for that hour from [Open-Meteo](https://open-meteo.com/) weather data.
 - **Flags violations of NYC heat law.** From October 1 to May 31, it must be at least 68°F inside from 6 AM to 10 PM when it is below 55°F outside, and at least 62°F inside from 10 PM to 6 AM.
 - **Prints a dated, signable log** with photos and the time each reading was logged, ready for 311, HPD, or housing court.
+- **Tracks what happened next.** Mark each problem as told to the landlord, reported to 311, inspected, or fixed, at any time.
 - **Writes the complaint for you.** It drafts a 311 message or a letter to your landlord from your readings.
 - **Charts your apartment's temperature** against the legal minimum.
 - **°F or °C.** Shows Fahrenheit by default, with a one-tap switch to Celsius. Every temperature is labeled with its unit.

@@ -80,6 +80,8 @@
   .unit-toggle { display: inline-flex; background: var(--grey-bg); border-radius: 999px; padding: 3px; margin-bottom: 14px; }
   .unit-toggle button { padding: 6px 14px; border-radius: 999px; background: none; font-weight: 600; color: var(--muted); }
   .unit-toggle button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  .follow { margin-top: 6px; font-size: .8rem; padding: 4px 8px; border-radius: 8px; width: auto; }
+  .follow.set { border-color: var(--green); color: var(--green); }
   footer { font-size: .78rem; color: var(--muted); text-align: center; margin-top: 24px; }
 
   /* Printable log */
@@ -668,6 +670,7 @@
       note: $("note").value.trim(),
       timeSource,
       photo: old ? old.photo : false,
+      followup: old ? old.followup : "", followupAt: old ? old.followupAt : undefined,
       created: old ? (old.created || old.when) : new Date().toISOString(),
     };
     if (old) r.edited = new Date().toISOString();
@@ -714,6 +717,9 @@
             <div class="sub">${esc(r.room)} · Outside ${r.outside == null ? "unknown" : esc(deg(r.outside))}</div>
             ${r.note ? `<div class="sub">${esc(r.note)}</div>` : ""}
             <span class="badge ${c.status}" title="${esc(c.reason)}">${label}</span> ${water}
+            ${c.status === "bad" || r.hotwater === "no" ? `<div><select class="follow ${r.followup ? "set" : ""}" data-follow="${r.id}" aria-label="What happened next">
+              ${FOLLOW.map(([v, t]) => `<option value="${v}" ${(r.followup || "") === v ? "selected" : ""}>${t}</option>`).join("")}
+            </select></div>` : ""}
           </div>
           <div><button class="link" data-edit="${r.id}">Edit</button><br><button class="link" data-del="${r.id}" aria-label="Delete reading">Delete</button></div>
         </div>`;
@@ -729,6 +735,17 @@
     drawChart();
     updateLetter();
   }
+  const FOLLOW = [["", "Follow-up: not yet"], ["landlord", "Told landlord"], ["311", "Reported to 311"], ["inspected", "Inspector came"], ["fixed", "Fixed"]];
+  const followText = (v) => (FOLLOW.find((f) => f[0] === v) || ["", ""])[1].replace("Follow-up: not yet", "");
+  $("list").addEventListener("change", (e) => {
+    const id = e.target.dataset.follow;
+    if (!id) return;
+    const r = readings.find((x) => x.id === id);
+    if (!r) return;
+    r.followup = e.target.value;
+    r.followupAt = new Date().toISOString();
+    save(); render();
+  });
   const confirmDelete = () => confirm("Delete this reading? This can't be undone.");
 
   $("list").addEventListener("click", (e) => {
@@ -780,12 +797,12 @@
         <div><b>Readings:</b> ${rows.length} · <b>Below legal heat:</b> ${bad} · <b>No hot water:</b> ${water}</div>
       </div>
       <table>
-        <thead><tr><th>Date and time</th><th>Room</th><th>Inside °${unit}</th><th>Outside °${unit}</th><th>Heat</th><th>Hot water</th><th>Notes</th>${hasPhotos ? "<th>Photo</th>" : ""}</tr></thead>
+        <thead><tr><th>Date and time</th><th>Room</th><th>Inside °${unit}</th><th>Outside °${unit}</th><th>Heat</th><th>Hot water</th><th>Follow-up</th><th>Notes</th>${hasPhotos ? "<th>Photo</th>" : ""}</tr></thead>
         <tbody>${rows.map((r) => {
           const c = checkHeat(r);
           return `<tr class="${c.status}"><td>${fmt(r.when)}${r.timeSource === "photo" ? "<br><small>(time from photo)</small>" : ""}${r.created && Math.abs(new Date(r.created) - new Date(r.when)) > 10 * 60000 ? `<br><small>(logged ${fmt(r.created)})</small>` : ""}${r.edited ? "<br><small>(edited)</small>" : ""}</td><td>${esc(r.room)}</td><td>${esc(toU(r.inside))}</td>
             <td>${r.outside == null ? "" : esc(toU(r.outside))}</td><td>${esc(c.reason)}</td>
-            <td>${r.hotwater === "no" ? "No hot water" : r.hotwater === "ok" ? "OK" : ""}</td><td>${esc(r.note || "")}</td>
+            <td>${r.hotwater === "no" ? "No hot water" : r.hotwater === "ok" ? "OK" : ""}</td><td>${r.followup ? esc(followText(r.followup)) + `<br><small>${fmt(r.followupAt)}</small>` : ""}</td><td>${esc(r.note || "")}</td>
             ${hasPhotos ? `<td>${photos[r.id] ? `<img src="${photos[r.id]}" alt="">` : ""}</td>` : ""}</tr>`;
         }).join("")}</tbody>
       </table>
@@ -798,10 +815,10 @@
   // ---------- CSV ----------
   $("csv").addEventListener("click", () => {
     const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const head = ["Date and time", "Room", `Inside ${unit}`, `Outside ${unit}`, "Heat check", "Hot water", "Note"];
+    const head = ["Date and time", "Room", `Inside ${unit}`, `Outside ${unit}`, "Heat check", "Hot water", "Follow-up", "Note"];
     const lines = [...readings].sort((a, b) => new Date(a.when) - new Date(b.when)).map((r) =>
       [fmt(r.when), r.room, toU(r.inside), toU(r.outside) ?? "", checkHeat(r).reason,
-       r.hotwater === "no" ? "No hot water" : r.hotwater === "ok" ? "OK" : "", r.note].map(q).join(","));
+       r.hotwater === "no" ? "No hot water" : r.hotwater === "ok" ? "OK" : "", followText(r.followup), r.note].map(q).join(","));
     const blob = new Blob([[head.map(q).join(","), ...lines].join("\n")], { type: "text/csv" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
