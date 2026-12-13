@@ -4,6 +4,8 @@ Free, private proof that your NYC apartment is too cold.
 
 New York City logged about 250,000 heat complaints between July 2024 and June 2025, more than double the 2016 number ([City Limits](https://citylimits.org/no-heat-complaints-in-nyc-apartments-hit-new-highs-last-year-heres-how-to-get-help/)). To prove a violation, tenants are told to keep a handwritten log of temperatures and times. The official tool is still a [printable PDF](https://www.nyc.gov/assets/mayorspeu/downloads/pdf/heat-and-hot-water-log.pdf). Heat Receipts turns that paper form into an app that runs on your phone.
 
+![Heat Receipts thermometer view](docs/thermometer.png)
+
 ## What it does
 
 - **Log a reading in seconds.** Snap a photo of the thermometer and the app reads the temperature and takes the date and time from the photo. You can also just type it. Text reading runs on your phone with [Tesseract.js](https://github.com/naptha/tesseract.js), and when it isn't sure it suggests a number instead of filling it in.
@@ -12,7 +14,7 @@ New York City logged about 250,000 heat complaints between July 2024 and June 20
 - **Prints a dated, signable log** with photos and the time each reading was logged, ready for 311, HPD, or housing court.
 - **Tracks what happened next.** Mark each problem as told to the landlord, reported to 311, inspected, or fixed, at any time.
 - **Writes the complaint for you.** It drafts a 311 message or a letter to your landlord from your readings.
-- **Charts your apartment's temperature** against the legal minimum.
+- **Shows it at a glance.** A 3D-style thermometer shows your latest reading against the legal minimum, with a row of mini thermometers for recent readings: red means too cold.
 - **°F or °C.** Shows Fahrenheit by default, with a one-tap switch to Celsius. Every temperature is labeled with its unit.
 - **Private by design.** Readings and photos stay on your device and nothing is uploaded. You can back up to a file and restore it.
 - **Installs like an app** and works offline.

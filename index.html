@@ -65,7 +65,20 @@
   .thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); cursor: zoom-in; }
   dialog { border: 0; border-radius: 12px; padding: 0; max-width: 95vw; }
   dialog img { display: block; max-width: 95vw; max-height: 85vh; }
-  .chart svg { width: 100%; height: auto; display: block; }
+  .thermo-hero { display: flex; align-items: center; gap: 16px; }
+  #thermo-big { flex: 0 0 150px; }
+  .thermo-verdict { flex: 1; }
+  .thermo-verdict .big { font-size: 2rem; font-weight: 800; line-height: 1.1; }
+  .thermo-verdict .big.bad { color: var(--red); }
+  .thermo-verdict .big.ok { color: var(--green); }
+  .thermo-verdict .big.na { color: var(--muted); }
+  .thermo-verdict p { margin: 6px 0 0; font-size: .92rem; }
+  .thermo-verdict .when { color: var(--muted); font-size: .82rem; }
+  .thermo-row-h { font-size: .85rem; font-weight: 600; margin: 14px 0 6px; }
+  .thermo-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x mandatory; }
+  .thermo-mini { flex: 0 0 54px; text-align: center; font-size: .72rem; color: var(--muted); scroll-snap-align: end; }
+  .thermo-mini b { display: block; font-size: .8rem; color: var(--ink); }
+  .thermo-mini b.bad { color: var(--red); }
   .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: .8rem; color: var(--muted); margin-top: 6px; }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
   .letter { white-space: pre-wrap; background: var(--grey-bg); border-radius: 10px; padding: 12px; font-size: .9rem; margin: 12px 0; max-height: 320px; overflow: auto; }
@@ -184,15 +197,15 @@
     </div>
   </section>
 
-  <section class="card chart" aria-labelledby="chart-h" id="chart-card" hidden>
-    <h2 id="chart-h">Temperature vs. the legal minimum</h2>
-    <div id="chart"></div>
-    <div class="legend">
-      <span><i style="background:var(--red)"></i>Below legal heat</span>
-      <span><i style="background:var(--green)"></i>OK</span>
-      <span><i style="background:#9a9aa0"></i>Not checked</span>
-      <span>Dashes: legal minimum at that time</span>
+  <section class="card" aria-labelledby="chart-h" id="chart-card" hidden>
+    <h2 id="chart-h">Is it warm enough?</h2>
+    <div class="thermo-hero">
+      <div id="thermo-big"></div>
+      <div class="thermo-verdict" id="thermo-verdict"></div>
     </div>
+    <div class="thermo-row-h" id="thermo-row-h">Recent readings</div>
+    <div class="thermo-row" id="thermo-row"></div>
+    <div class="legend"><span>The dashed line on each thermometer is the legal minimum at that time. Red means too cold.</span></div>
   </section>
 
   <section class="card" aria-labelledby="list-h">
@@ -900,35 +913,70 @@
     if (r.outside != null && r.outside >= 55) return null;
     return 68;
   }
+  // A glassy, 3D-looking thermometer. Mercury shows the reading; dashed line shows the legal minimum.
+  let thermoN = 0;
+  function thermoSvg(r, w, label) {
+    const id = "t" + (thermoN++);
+    const c = checkHeat(r).status;
+    const min = legalMin(r);
+    const fill = c === "bad" ? ["#ff6b5e", "#b42318"] : c === "ok" ? ["#4fd18b", "#1e7a46"] : ["#c4c4c8", "#8a8a90"];
+    const lo = 40, hi = 85; // °F scale shown on the glass
+    const W = label ? 96 : 60, H = 200, tubeX = 22, tubeW = 16, top = 12, bottom = 150, bulbR = 18, bulbY = 168;
+    const y = (f) => bottom - (Math.max(lo, Math.min(hi, f)) - lo) / (hi - lo) * (bottom - top);
+    const merc = y(r.inside);
+    let ticks = "";
+    for (let f = 45; f <= 80; f += 5) {
+      ticks += `<line x1="${tubeX + tubeW + 2}" x2="${tubeX + tubeW + 7}" y1="${y(f)}" y2="${y(f)}" stroke="#b9b7b1" stroke-width="1"/>`;
+    }
+    const minLine = min == null ? "" :
+      `<line x1="${tubeX - 9}" x2="${tubeX + tubeW + 9}" y1="${y(min)}" y2="${y(min)}" stroke="#1d1d1f" stroke-width="2.5" stroke-dasharray="4 3"/>`;
+    return `<svg viewBox="0 0 ${W} ${H}" width="${w}" role="img" aria-label="${esc(deg(r.inside))}${min != null ? ", legal minimum " + esc(deg(min)) : ""}">
+      <defs>
+        <linearGradient id="${id}g" x1="0" x2="1"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#f4f3f0"/><stop offset="1" stop-color="#d9d7d2"/></linearGradient>
+        <linearGradient id="${id}m" x1="0" x2="1"><stop offset="0" stop-color="${fill[0]}"/><stop offset=".6" stop-color="${fill[1]}"/><stop offset="1" stop-color="${fill[1]}"/></linearGradient>
+        <radialGradient id="${id}b" cx=".35" cy=".35" r=".7"><stop offset="0" stop-color="${fill[0]}"/><stop offset="1" stop-color="${fill[1]}"/></radialGradient>
+        <filter id="${id}s" x="-30%" y="-10%" width="160%" height="130%"><feDropShadow dx="2" dy="3" stdDeviation="2.5" flood-opacity=".22"/></filter>
+      </defs>
+      <g filter="url(#${id}s)">
+        <rect x="${tubeX - 4}" y="${top - 6}" width="${tubeW + 8}" height="${bulbY - top}" rx="${(tubeW + 8) / 2}" fill="url(#${id}g)" stroke="#cfcdc7"/>
+        <circle cx="${tubeX + tubeW / 2}" cy="${bulbY}" r="${bulbR + 4}" fill="url(#${id}g)" stroke="#cfcdc7"/>
+      </g>
+      <rect x="${tubeX + 3}" y="${merc}" width="${tubeW - 6}" height="${bulbY - merc}" rx="${(tubeW - 6) / 2}" fill="url(#${id}m)"/>
+      <circle cx="${tubeX + tubeW / 2}" cy="${bulbY}" r="${bulbR - 2}" fill="url(#${id}b)"/>
+      <rect x="${tubeX - 1}" y="${top}" width="3" height="${bulbY - top - 22}" rx="1.5" fill="#fff" opacity=".8"/>
+      <circle cx="${tubeX + tubeW / 2 - 6}" cy="${bulbY - 6}" r="4" fill="#fff" opacity=".55"/>
+      ${ticks}${minLine}
+      ${label && min != null ? `<text x="${tubeX + tubeW + 12}" y="${y(min) - 4}" font-size="9" font-weight="700" fill="#1d1d1f">legal min</text><text x="${tubeX + tubeW + 12}" y="${y(min) + 8}" font-size="10" font-weight="700" fill="#1d1d1f">${esc(deg(min))}</text>` : ""}
+    </svg>`;
+  }
+
   function drawChart() {
-    const rows = [...readings].sort((a, b) => new Date(a.when) - new Date(b.when)).slice(-60);
-    $("chart-card").hidden = rows.length < 2;
-    if (rows.length < 2) return;
-    const W = 600, H = 240, L = 44, R = 10, T = 12, B = 30;
-    const temps = rows.flatMap((r) => [toU(r.inside), toU(legalMin(r))]).filter((v) => v != null);
-    const step = unit === "C" ? 2 : 5;
-    const lo = Math.floor(Math.min(...temps, toU(55)) / step) * step, hi = Math.ceil(Math.max(...temps, toU(72)) / step) * step;
-    const t0 = new Date(rows[0].when).getTime(), t1 = new Date(rows[rows.length - 1].when).getTime();
-    const x = (r) => L + (t1 === t0 ? 0.5 : (new Date(r.when).getTime() - t0) / (t1 - t0)) * (W - L - R);
-    const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
-    let g = "";
-    for (let v = lo; v <= hi; v += step) {
-      g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#ecebe7"/>`
-         + `<text x="${L - 6}" y="${y(v) + 4}" font-size="11" text-anchor="end" fill="#6b6b70">${v}°${unit}</text>`;
+    $("chart-card").hidden = readings.length === 0;
+    if (!readings.length) return;
+    thermoN = 0;
+    const latest = [...readings].sort((a, b) => new Date(b.when) - new Date(a.when))[0];
+    const c = checkHeat(latest), min = legalMin(latest);
+    $("thermo-big").innerHTML = thermoSvg(latest, 150, true);
+    const diff = min == null ? null : Math.round((toU(min) - toU(latest.inside)) * 10) / 10;
+    let headline, line;
+    if (c.status === "bad") {
+      headline = `${deg(latest.inside)}`;
+      line = `<b>${diff}°${unit} too cold.</b> The law requires at least ${deg(min)} at this time.`;
+    } else if (c.status === "ok") {
+      headline = `${deg(latest.inside)}`;
+      line = min != null ? `<b>Warm enough.</b> The legal minimum at this time is ${deg(min)}.` : `<b>No minimum applies</b> at this time (${esc(c.reason.toLowerCase())}).`;
+    } else {
+      headline = `${deg(latest.inside)}`;
+      line = esc(c.reason) + ".";
     }
-    const fmtD = (t) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-    g += `<text x="${L}" y="${H - 8}" font-size="11" fill="#6b6b70">${fmtD(t0)}</text>`
-       + `<text x="${W - R}" y="${H - 8}" font-size="11" fill="#6b6b70" text-anchor="end">${fmtD(t1)}</text>`;
-    const path = rows.map((r, i) => `${i ? "L" : "M"}${x(r).toFixed(1)},${y(toU(r.inside)).toFixed(1)}`).join("");
-    g += `<path d="${path}" fill="none" stroke="#c9c7c1" stroke-width="1.5"/>`;
-    for (const r of rows) {
-      const m = legalMin(r);
-      if (m != null) g += `<line x1="${x(r) - 6}" x2="${x(r) + 6}" y1="${y(toU(m))}" y2="${y(toU(m))}" stroke="#1d1d1f" stroke-width="2" stroke-dasharray="3 2"/>`;
-      const c = checkHeat(r).status;
-      const col = c === "bad" ? "#b42318" : c === "ok" ? "#1e7a46" : "#9a9aa0";
-      g += `<circle cx="${x(r)}" cy="${y(toU(r.inside))}" r="4.5" fill="${col}"><title>${fmt(r.when)}: ${deg(r.inside)}</title></circle>`;
-    }
-    $("chart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Chart of inside temperatures against the legal minimum">${g}</svg>`;
+    $("thermo-verdict").innerHTML = `<div class="big ${c.status}">${headline}</div><p>${line}</p><div class="when">Latest reading · ${fmt(latest.when)}</div>`;
+    const recent = [...readings].sort((a, b) => new Date(a.when) - new Date(b.when)).slice(-14);
+    $("thermo-row-h").hidden = recent.length < 2;
+    $("thermo-row").innerHTML = recent.length < 2 ? "" : recent.map((r) => {
+      const d = new Date(r.when);
+      return `<div class="thermo-mini">${thermoSvg(r, 44)}<b class="${checkHeat(r).status === "bad" ? "bad" : ""}">${esc(toU(r.inside))}°</b>${d.toLocaleDateString("en-US", { month: "numeric", day: "numeric" })}<br>${d.toLocaleTimeString("en-US", { hour: "numeric" })}</div>`;
+    }).join("");
+    const row = $("thermo-row"); row.scrollLeft = row.scrollWidth;
   }
 
   // ---------- Complaint writer ----------
