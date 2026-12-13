@@ -1,0 +1,28 @@
+# Heat Receipts
+
+Free, private proof that your NYC apartment is too cold.
+
+New York City logged about 250,000 heat complaints between July 2024 and June 2025, more than double the 2016 number ([City Limits](https://citylimits.org/no-heat-complaints-in-nyc-apartments-hit-new-highs-last-year-heres-how-to-get-help/)). To prove a violation, tenants are told to keep a handwritten log of temperatures and times. The official tool is still a [printable PDF](https://www.nyc.gov/assets/mayorspeu/downloads/pdf/heat-and-hot-water-log.pdf). Heat Receipts turns that paper form into an app that runs on your phone.
+
+## What it does
+
+- **Log a reading in seconds.** Type the thermometer reading, or snap a photo of the thermometer. The date and time come from the photo automatically.
+- **Fills in the outside temperature** for that hour from [Open-Meteo](https://open-meteo.com/) weather data.
+- **Flags violations of NYC heat law.** From October 1 to May 31, it must be at least 68°F inside from 6 AM to 10 PM when it is below 55°F outside, and at least 62°F inside from 10 PM to 6 AM.
+- **Prints a dated, signable log** with photos, ready for 311, HPD, or housing court.
+- **Writes the complaint for you.** It drafts a 311 message or a letter to your landlord from your readings.
+- **Charts your apartment's temperature** against the legal minimum.
+- **Private by design.** Readings and photos stay on your device and nothing is uploaded. You can back up to a file and restore it.
+- **Installs like an app** and works offline.
+
+## Run it
+
+It's a static site with no build step. Open `index.html` in a browser, or serve the folder:
+
+```
+python3 -m http.server
+```
+
+## Disclaimer
+
+This tool is not legal advice. For help, call 311 or see the city's [heat and hot water page](https://www.nyc.gov/site/hpd/services-and-information/heat-and-hot-water-information.page).

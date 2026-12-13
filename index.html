@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#b42318">
+<title>Heat Receipts</title>
+<meta name="description" content="Free heat log for NYC renters. Log apartment temperatures with photos, see heat-law violations, and print a dated log for 311 or housing court.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Heat Receipts">
+<style>
+  :root {
+    --bg: #f7f6f3; --card: #fff; --ink: #1d1d1f; --muted: #6b6b70;
+    --line: #e4e2dd; --red: #b42318; --red-bg: #fdecea; --green: #1e7a46; --green-bg: #e7f5ec;
+    --grey-bg: #f0efec; --accent: #b42318;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  main { max-width: 640px; margin: 0 auto; padding: 16px 16px 48px; }
+  header h1 { font-size: 1.5rem; margin: 8px 0 2px; }
+  header p { margin: 0 0 16px; color: var(--muted); font-size: .95rem; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+  .card h2 { font-size: 1.05rem; margin: 0 0 12px; }
+  label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 4px; }
+  input, select, textarea { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); }
+  textarea { resize: vertical; min-height: 44px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .full { margin-bottom: 12px; }
+  .big input { font-size: 1.6rem; font-weight: 600; padding: 12px; }
+  button { font: inherit; border: 0; border-radius: 10px; padding: 12px 16px; cursor: pointer; }
+  .primary { background: var(--accent); color: #fff; width: 100%; font-weight: 600; font-size: 1.05rem; }
+  .secondary { background: var(--grey-bg); color: var(--ink); }
+  .link { background: none; color: var(--muted); padding: 4px 6px; font-size: .85rem; text-decoration: underline; }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .hint { font-size: .8rem; color: var(--muted); margin-top: 4px; }
+  .status { margin-top: 10px; font-size: .9rem; min-height: 1.2em; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+  .stat { background: var(--grey-bg); border-radius: 10px; padding: 10px 4px; }
+  .stat b { display: block; font-size: 1.4rem; }
+  .stat.bad { background: var(--red-bg); color: var(--red); }
+  .reading { border-top: 1px solid var(--line); padding: 10px 0; display: flex; gap: 12px; align-items: flex-start; }
+  .reading:first-child { border-top: 0; }
+  .temp { font-size: 1.4rem; font-weight: 700; min-width: 62px; }
+  .meta { flex: 1; font-size: .9rem; }
+  .meta .when { font-weight: 600; }
+  .meta .sub { color: var(--muted); }
+  .badge { display: inline-block; font-size: .75rem; font-weight: 600; border-radius: 999px; padding: 2px 8px; margin-top: 4px; }
+  .badge.bad { background: var(--red-bg); color: var(--red); }
+  .badge.ok { background: var(--green-bg); color: var(--green); }
+  .badge.na { background: var(--grey-bg); color: var(--muted); }
+  details summary { cursor: pointer; font-weight: 600; }
+  .rules { font-size: .9rem; }
+  .rules li { margin-bottom: 6px; }
+  .empty { color: var(--muted); font-size: .95rem; }
+  .photo-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 14px; border: 2px dashed var(--line); border-radius: 12px; background: var(--grey-bg); font-weight: 600; cursor: pointer; margin-bottom: 12px; }
+  .photo-btn input { display: none; }
+  .preview { display: none; gap: 12px; align-items: center; margin-bottom: 12px; }
+  .preview.show { display: flex; }
+  .preview img { width: 96px; height: 96px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
+  .preview .sub { font-size: .85rem; color: var(--muted); }
+  .or { text-align: center; font-size: .8rem; color: var(--muted); margin: -4px 0 10px; }
+  .thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); cursor: zoom-in; }
+  dialog { border: 0; border-radius: 12px; padding: 0; max-width: 95vw; }
+  dialog img { display: block; max-width: 95vw; max-height: 85vh; }
+  .chart svg { width: 100%; height: auto; display: block; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: .8rem; color: var(--muted); margin-top: 6px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+  .letter { white-space: pre-wrap; background: var(--grey-bg); border-radius: 10px; padding: 12px; font-size: .9rem; margin: 12px 0; max-height: 320px; overflow: auto; }
+  .seg { display: flex; gap: 6px; margin-bottom: 8px; }
+  .seg button { flex: 1; background: var(--grey-bg); }
+  .seg button.on { background: var(--ink); color: #fff; }
+  .editing { outline: 2px solid var(--accent); }
+  .edit-bar { display: none; justify-content: space-between; align-items: center; background: var(--red-bg); color: var(--red); border-radius: 10px; padding: 8px 12px; margin-bottom: 12px; font-size: .9rem; font-weight: 600; }
+  .edit-bar.show { display: flex; }
+  .install { display: none; }
+  .install.show { display: block; }
+  footer { font-size: .78rem; color: var(--muted); text-align: center; margin-top: 24px; }
+
+  /* Printable log */
+  #printable { display: none; }
+  @media print {
+    body { background: #fff; font-size: 11pt; }
+    main { display: none; }
+    #printable { display: block; padding: 0; }
+    #printable h1 { font-size: 16pt; margin: 0 0 4pt; }
+    #printable .info { margin: 0 0 10pt; }
+    #printable table { width: 100%; border-collapse: collapse; }
+    #printable th, #printable td { border: 1px solid #999; padding: 4pt 5pt; text-align: left; vertical-align: top; }
+    #printable th { background: #eee; }
+    #printable tr.bad td { font-weight: 600; }
+    #printable .foot { margin-top: 10pt; font-size: 9pt; color: #444; }
+    #printable .sign { margin-top: 24pt; }
+    #printable tr { page-break-inside: avoid; }
+    #printable td img { width: 70pt; height: 70pt; object-fit: cover; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Heat Receipts</h1>
+    <p>Free, private proof your apartment is too cold. Record its temperature, see when it breaks the city's heat rules, and print a dated log for 311, your landlord or housing court.</p>
+  </header>
+
+  <section class="card" aria-labelledby="log-h">
+    <h2 id="log-h">Log a reading</h2>
+    <form id="form">
+      <div class="edit-bar" id="edit-bar">Editing a saved reading <button type="button" class="link" id="edit-cancel">Cancel</button></div>
+      <label class="photo-btn">
+        <span aria-hidden="true">📷</span> Take a photo of the thermometer
+        <input id="photo" type="file" accept="image/*" capture="environment">
+      </label>
+      <div class="preview" id="preview">
+        <img id="preview-img" alt="Thermometer photo">
+        <div>
+          <div class="sub" id="preview-time"></div>
+          <div class="sub">Type the number you see in the photo below.</div>
+          <button type="button" class="link" id="photo-remove">Remove photo</button>
+        </div>
+      </div>
+      <div class="or">The date and time fill in from the photo. You can also just type a reading.</div>
+      <div class="row big">
+        <div>
+          <label for="inside">Inside temp (°F)</label>
+          <input id="inside" type="number" inputmode="decimal" step="0.1" min="0" max="110" required placeholder="64">
+        </div>
+        <div>
+          <label for="room">Room</label>
+          <select id="room">
+            <option>Living room</option><option>Bedroom</option><option>Kitchen</option>
+            <option>Bathroom</option><option>Other</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label for="when">Date and time</label>
+          <input id="when" type="datetime-local" required>
+        </div>
+        <div>
+          <label for="outside">Outside temp (°F)</label>
+          <input id="outside" type="number" inputmode="decimal" step="0.1" placeholder="auto">
+          <div class="hint">Filled in automatically. You can type your own.</div>
+        </div>
+      </div>
+      <div class="full">
+        <label for="hotwater">Hot water</label>
+        <select id="hotwater">
+          <option value="">Not checked</option>
+          <option value="ok">Hot water OK (120°F or more)</option>
+          <option value="no">No hot water / too cold</option>
+        </select>
+      </div>
+      <div class="full">
+        <label for="note">Note (optional)</label>
+        <textarea id="note" placeholder="e.g. Radiators cold all evening. Called super at 7pm."></textarea>
+      </div>
+      <button class="primary" type="submit" id="save-btn">Save reading</button>
+      <div class="status" id="status" role="status"></div>
+    </form>
+  </section>
+
+  <section class="card" aria-labelledby="sum-h">
+    <h2 id="sum-h">Summary</h2>
+    <div class="stats">
+      <div class="stat"><b id="s-total">0</b>readings</div>
+      <div class="stat bad"><b id="s-bad">0</b>below legal heat</div>
+      <div class="stat"><b id="s-water">0</b>no hot water</div>
+    </div>
+    <div class="btns" style="margin-top:12px">
+      <button class="secondary" id="print">Print / save as PDF</button>
+      <button class="secondary" id="csv">Download spreadsheet (CSV)</button>
+    </div>
+  </section>
+
+  <section class="card chart" aria-labelledby="chart-h" id="chart-card" hidden>
+    <h2 id="chart-h">Temperature vs. the legal minimum</h2>
+    <div id="chart"></div>
+    <div class="legend">
+      <span><i style="background:var(--red)"></i>Below legal heat</span>
+      <span><i style="background:var(--green)"></i>OK</span>
+      <span><i style="background:#9a9aa0"></i>Not checked</span>
+      <span>Dashes: legal minimum at that time</span>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="list-h">
+    <h2 id="list-h">Your readings</h2>
+    <div id="list"></div>
+  </section>
+
+  <section class="card" aria-labelledby="letter-h">
+    <h2 id="letter-h">Write a complaint</h2>
+    <p class="hint" style="margin-top:-6px">Turns your readings into a message you can copy into 311 or send to your landlord. Check it and edit before sending.</p>
+    <div class="seg" role="tablist">
+      <button type="button" class="on" data-kind="311">For 311</button>
+      <button type="button" data-kind="landlord">Letter to landlord</button>
+    </div>
+    <div class="row">
+      <div><label for="l-from">From</label><input id="l-from" type="date"></div>
+      <div><label for="l-to">To</label><input id="l-to" type="date"></div>
+    </div>
+    <div class="letter" id="letter" aria-live="polite"></div>
+    <div class="btns">
+      <button type="button" class="secondary" id="letter-copy">Copy text</button>
+      <a class="secondary" style="padding:12px 16px;border-radius:10px;text-decoration:none;color:inherit" href="https://portal.311.nyc.gov/" target="_blank" rel="noopener">Open 311 online</a>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="backup-h">
+    <h2 id="backup-h">Back up your log</h2>
+    <p class="hint" style="margin-top:-6px">Your readings live only on this device. Save a backup file now and then (for example to Google Drive or iCloud) so a new phone or cleared browser doesn't erase your evidence.</p>
+    <div class="btns">
+      <button type="button" class="secondary" id="backup">Save backup file</button>
+      <label class="secondary" style="padding:12px 16px;border-radius:10px;cursor:pointer">Restore from file<input id="restore" type="file" accept="application/json,.json" hidden></label>
+    </div>
+    <div class="status" id="backup-status" role="status"></div>
+  </section>
+
+  <section class="card install" id="install-card">
+    <h2>Add to your home screen</h2>
+    <p class="hint" style="margin-top:-6px" id="install-text">Install Heat Receipts like an app. It opens instantly and works without signal.</p>
+    <button type="button" class="secondary" id="install-btn" hidden>Install app</button>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary>Your details for the printed log</summary>
+      <p class="hint">Optional. Saved only on this device and shown at the top of the printout.</p>
+      <div class="full"><label for="p-name">Name</label><input id="p-name" autocomplete="name"></div>
+      <div class="full"><label for="p-addr">Address and apartment</label><input id="p-addr" autocomplete="street-address"></div>
+      <div class="full"><label for="p-landlord">Landlord or management company</label><input id="p-landlord"></div>
+    </details>
+  </section>
+
+  <section class="card rules">
+    <details>
+      <summary>NYC heat rules</summary>
+      <ul>
+        <li><b>Heat season</b> runs October 1 to May 31.</li>
+        <li><b>Daytime (6 AM to 10 PM):</b> if it's below 55°F outside, it must be at least 68°F inside.</li>
+        <li><b>Nighttime (10 PM to 6 AM):</b> it must be at least 62°F inside, whatever the weather.</li>
+        <li><b>Hot water</b> must be at least 120°F at the tap all year.</li>
+      </ul>
+      <p>To report a problem, call 311 or use <a href="https://portal.311.nyc.gov/" target="_blank" rel="noopener">311 online</a>. For help, see the city's <a href="https://www.nyc.gov/site/hpd/services-and-information/heat-and-hot-water-information.page" target="_blank" rel="noopener">heat and hot water page</a>.</p>
+    </details>
+  </section>
+
+  <footer>
+    Your readings are saved only in this browser on this device. Nothing is uploaded.<br>
+    Outside temperatures come from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. This tool is not legal advice.
+    <div><button class="link" id="wipe">Delete all readings</button></div>
+  </footer>
+</main>
+
+<div id="printable"></div>
+<dialog id="zoom"><img id="zoom-img" alt="Thermometer photo, full size"></dialog>
+
+<script>
+(() => {
+  // NYC defaults (used if the phone doesn't share its location).
+  const NYC = { lat: 40.7128, lon: -74.0060 };
+  const KEY = "nyc-heat-log-v1";
+  const PKEY = "nyc-heat-log-profile-v1";
+
+  const $ = (id) => document.getElementById(id);
+  let readings = load(KEY, []);
+  let coords = null;
+
+  function load(k, fallback) {
+    try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; }
+  }
+  function save() { localStorage.setItem(KEY, JSON.stringify(readings)); }
+
+  // ---------- Photo storage (IndexedDB: photos are too big for localStorage) ----------
+  const dbReady = new Promise((resolve, reject) => {
+    const req = indexedDB.open("nyc-heat-log-photos", 1);
+    req.onupgradeneeded = () => req.result.createObjectStore("photos");
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  async function photoOp(mode, fn) {
+    const db = await dbReady;
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction("photos", mode);
+      const req = fn(tx.objectStore("photos"));
+      tx.oncomplete = () => resolve(req && req.result);
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+  const putPhoto = (id, dataUrl) => photoOp("readwrite", (s) => s.put(dataUrl, id));
+  const getPhoto = (id) => photoOp("readonly", (s) => s.get(id));
+  const delPhoto = (id) => photoOp("readwrite", (s) => s.delete(id));
+  const clearPhotos = () => photoOp("readwrite", (s) => s.clear());
+
+  // Shrink a photo so hundreds fit on the phone (about 50-100 KB each).
+  function compressImage(file, maxSide = 1000, quality = 0.7) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Could not read image")); };
+      img.src = url;
+    });
+  }
+
+  // Read the "date taken" stored inside a JPEG photo (EXIF). Returns a Date or null.
+  function exifDate(buf) {
+    const v = new DataView(buf);
+    if (v.byteLength < 4 || v.getUint16(0) !== 0xFFD8) return null;
+    let off = 2;
+    while (off + 4 < v.byteLength) {
+      const marker = v.getUint16(off);
+      const size = v.getUint16(off + 2);
+      if (marker === 0xFFE1 && v.getUint32(off + 4) === 0x45786966) { // "Exif"
+        const t = off + 10; // TIFF header
+        const le = v.getUint16(t) === 0x4949;
+        const u16 = (o) => v.getUint16(t + o, le);
+        const u32 = (o) => v.getUint32(t + o, le);
+        const readIfd = (ifd) => {
+          const tags = {};
+          const n = u16(ifd);
+          for (let i = 0; i < n; i++) {
+            const e = ifd + 2 + i * 12;
+            tags[u16(e)] = { type: u16(e + 2), count: u32(e + 4), valOff: u32(e + 8) };
+          }
+          return tags;
+        };
+        const str = (tag) => {
+          if (!tag || tag.type !== 2) return null;
+          let s = "";
+          for (let i = 0; i < tag.count - 1; i++) s += String.fromCharCode(v.getUint8(t + tag.valOff + i));
+          return s;
+        };
+        const ifd0 = readIfd(u32(4));
+        let s = null;
+        if (ifd0[0x8769]) s = str(readIfd(ifd0[0x8769].valOff)[0x9003]); // DateTimeOriginal
+        if (!s) s = str(ifd0[0x0132]); // DateTime
+        const m = s && s.match(/^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})/);
+        if (!m) return null;
+        const d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
+        return isNaN(d) ? null : d;
+      }
+      if ((marker & 0xFF00) !== 0xFF00) break;
+      off += 2 + size;
+    }
+    return null;
+  }
+
+  // ---------- The heat law check ----------
+  // Returns { status: "bad" | "ok" | "na", reason }
+  function checkHeat(r) {
+    const d = new Date(r.when);
+    const month = d.getMonth() + 1; // 1-12
+    const hour = d.getHours();
+    const inSeason = month >= 10 || month <= 5;
+    if (!inSeason) return { status: "na", reason: "Outside heat season (Jun to Sep)" };
+
+    const night = hour >= 22 || hour < 6;
+    if (night) {
+      return r.inside < 62
+        ? { status: "bad", reason: "Below 62°F at night" }
+        : { status: "ok", reason: "Meets night rule (62°F)" };
+    }
+    if (r.outside == null || Number.isNaN(r.outside)) {
+      return r.inside < 68
+        ? { status: "na", reason: "Below 68°F; add outside temp to check" }
+        : { status: "ok", reason: "Meets day rule (68°F)" };
+    }
+    if (r.outside >= 55) return { status: "ok", reason: "Outside is 55°F or warmer, day rule doesn't apply" };
+    return r.inside < 68
+      ? { status: "bad", reason: "Below 68°F in daytime with outside under 55°F" }
+      : { status: "ok", reason: "Meets day rule (68°F)" };
+  }
+
+  // ---------- Outside temperature ----------
+  function localHourKey(d) {
+    const p = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:00`;
+  }
+
+  async function getCoords() {
+    if (coords) return coords;
+    coords = NYC;
+    if ("geolocation" in navigator) {
+      try {
+        const pos = await new Promise((res, rej) =>
+          navigator.geolocation.getCurrentPosition(res, rej, { timeout: 5000, maximumAge: 3600000 }));
+        coords = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+      } catch { /* keep NYC */ }
+    }
+    return coords;
+  }
+
+  async function fetchOutside(date) {
+    const c = await getCoords();
+    const url = "https://api.open-meteo.com/v1/forecast"
+      + `?latitude=${c.lat.toFixed(3)}&longitude=${c.lon.toFixed(3)}`
+      + "&hourly=temperature_2m&temperature_unit=fahrenheit"
+      + "&timezone=America%2FNew_York&past_days=92&forecast_days=1";
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("weather " + res.status);
+    const data = await res.json();
+    const i = data.hourly.time.indexOf(localHourKey(date));
+    if (i === -1) throw new Error("time out of range");
+    return Math.round(data.hourly.temperature_2m[i] * 10) / 10;
+  }
+
+  // ---------- Form ----------
+  function toLocalInput(d) {
+    d = new Date(d); d.setSeconds(0, 0);
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  }
+  const nowLocalInput = () => toLocalInput(new Date());
+
+  // ---------- Photo of the thermometer ----------
+  let pendingPhoto = null;   // compressed data URL
+  let timeSource = "typed";  // "photo" | "upload" | "typed"
+
+  $("photo").addEventListener("change", async () => {
+    const file = $("photo").files[0];
+    if (!file) return;
+    setStatus("Reading photo…");
+    try {
+      const taken = exifDate(await file.arrayBuffer());
+      pendingPhoto = await compressImage(file);
+      const when = taken || new Date();
+      timeSource = taken ? "photo" : "upload";
+      $("when").value = toLocalInput(when);
+      $("preview-img").src = pendingPhoto;
+      $("preview-time").textContent = (taken ? "Photo taken " : "Photo added ") + fmt(when.toISOString());
+      $("preview").classList.add("show");
+      outsideTouched = false; $("outside").value = "";
+      prefillOutside();
+      setStatus("");
+      $("inside").focus();
+    } catch {
+      setStatus("Couldn't read that photo. Try again or type the reading.");
+    }
+  });
+
+  function clearPhotoInput() {
+    pendingPhoto = null; timeSource = "typed";
+    $("photo").value = ""; $("preview").classList.remove("show"); $("preview-img").removeAttribute("src");
+  }
+  $("photo-remove").addEventListener("click", clearPhotoInput);
+  $("when").addEventListener("input", () => { if (timeSource !== "typed") timeSource = "edited"; });
+
+  let outsideTouched = false;
+  $("outside").addEventListener("input", () => { outsideTouched = true; });
+
+  async function prefillOutside() {
+    if (outsideTouched) return;
+    const when = $("when").value;
+    if (!when) return;
+    $("outside").placeholder = "loading…";
+    try {
+      const t = await fetchOutside(new Date(when));
+      if (!outsideTouched) $("outside").value = t;
+    } catch {
+      $("outside").placeholder = "type it in";
+    }
+  }
+  $("when").addEventListener("change", () => { outsideTouched = false; $("outside").value = ""; prefillOutside(); });
+
+  let editingId = null;
+
+  function resetForm() {
+    editingId = null;
+    $("edit-bar").classList.remove("show");
+    $("form").classList.remove("editing");
+    $("save-btn").textContent = "Save reading";
+    $("inside").value = ""; $("note").value = ""; $("hotwater").value = ""; $("room").selectedIndex = 0;
+    $("when").value = nowLocalInput(); outsideTouched = false; $("outside").value = "";
+    clearPhotoInput();
+    prefillOutside();
+  }
+
+  async function startEdit(id) {
+    const r = readings.find((x) => x.id === id);
+    if (!r) return;
+    clearPhotoInput();
+    editingId = id;
+    $("inside").value = r.inside;
+    $("room").value = r.room;
+    $("when").value = toLocalInput(new Date(r.when));
+    $("outside").value = r.outside ?? ""; outsideTouched = true;
+    $("hotwater").value = r.hotwater || "";
+    $("note").value = r.note || "";
+    timeSource = r.timeSource || "typed";
+    if (r.photo) {
+      const src = await getPhoto(r.id).catch(() => null);
+      if (src) { $("preview-img").src = src; $("preview-time").textContent = "Saved photo"; $("preview").classList.add("show"); }
+    }
+    $("edit-bar").classList.add("show");
+    $("form").classList.add("editing");
+    $("save-btn").textContent = "Save changes";
+    $("form").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  $("edit-cancel").addEventListener("click", () => { resetForm(); setStatus(""); });
+
+  $("form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const inside = parseFloat($("inside").value);
+    if (Number.isNaN(inside)) return;
+    let outside = $("outside").value === "" ? null : parseFloat($("outside").value);
+    const when = new Date($("when").value);
+    if (outside == null) {
+      setStatus("Getting outside temperature…");
+      try { outside = await fetchOutside(when); } catch { outside = null; }
+    }
+    const old = editingId ? readings.find((x) => x.id === editingId) : null;
+    const r = {
+      id: old ? old.id : Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      when: when.toISOString(),
+      inside, outside,
+      room: $("room").value,
+      hotwater: $("hotwater").value,
+      note: $("note").value.trim(),
+      timeSource,
+      photo: old ? old.photo : false,
+      created: old ? (old.created || old.when) : new Date().toISOString(),
+    };
+    if (old) r.edited = new Date().toISOString();
+    let photoMsg = "";
+    if (pendingPhoto) {
+      try { await putPhoto(r.id, pendingPhoto); r.photo = true; }
+      catch { photoMsg = " Photo couldn't be saved (phone storage full?)."; }
+    } else if (old && old.photo && !$("preview").classList.contains("show")) {
+      await delPhoto(r.id).catch(() => {}); r.photo = false; // photo removed while editing
+    }
+    readings = readings.filter((x) => x.id !== r.id);
+    readings.push(r);
+    readings.sort((a, b) => new Date(b.when) - new Date(a.when));
+    save();
+    const c = checkHeat(r);
+    setStatus((old ? "Updated. " : "Saved. ") + (c.status === "bad" ? "⚠️ " : "") + c.reason + "." + photoMsg);
+    resetForm();
+    render();
+  });
+
+  function setStatus(msg) { $("status").textContent = msg; }
+
+  // ---------- List ----------
+  const fmt = (iso) => new Date(iso).toLocaleString("en-US",
+    { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+
+  function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+  function render() {
+    const list = $("list");
+    if (!readings.length) {
+      list.innerHTML = '<p class="empty">No readings yet. Put a thermometer in the middle of a room, away from windows and radiators, and log what it says.</p>';
+    } else {
+      list.innerHTML = readings.map((r) => {
+        const c = checkHeat(r);
+        const label = c.status === "bad" ? "Below legal heat" : c.status === "ok" ? "OK" : "Not checked";
+        const water = r.hotwater === "no" ? '<span class="badge bad">No hot water</span> ' : "";
+        return `<div class="reading">
+          <div class="temp">${esc(r.inside)}°</div>
+          ${r.photo ? `<img class="thumb" data-photo="${r.id}" alt="Thermometer photo">` : ""}
+          <div class="meta">
+            <div class="when">${fmt(r.when)}</div>
+            ${r.timeSource === "photo" ? '<div class="sub">Time from photo</div>' : ""}
+            <div class="sub">${esc(r.room)} · Outside ${r.outside == null ? "unknown" : esc(r.outside) + "°F"}</div>
+            ${r.note ? `<div class="sub">${esc(r.note)}</div>` : ""}
+            <span class="badge ${c.status}" title="${esc(c.reason)}">${label}</span> ${water}
+          </div>
+          <div><button class="link" data-edit="${r.id}">Edit</button><br><button class="link" data-del="${r.id}" aria-label="Delete reading">Delete</button></div>
+        </div>`;
+      }).join("");
+    }
+    list.querySelectorAll("img[data-photo]").forEach(async (img) => {
+      const src = await getPhoto(img.dataset.photo).catch(() => null);
+      if (src) img.src = src; else img.remove();
+    });
+    $("s-total").textContent = readings.length;
+    $("s-bad").textContent = readings.filter((r) => checkHeat(r).status === "bad").length;
+    $("s-water").textContent = readings.filter((r) => r.hotwater === "no").length;
+    drawChart();
+    updateLetter();
+  }
+  const confirmDelete = () => confirm("Delete this reading? This can't be undone.");
+
+  $("list").addEventListener("click", (e) => {
+    if (e.target.dataset.photo && e.target.src) {
+      $("zoom-img").src = e.target.src; $("zoom").showModal(); return;
+    }
+    if (e.target.dataset.edit) { startEdit(e.target.dataset.edit); return; }
+    const id = e.target.dataset.del;
+    if (!id) return;
+    if (!confirmDelete()) return;
+    if (editingId === id) resetForm();
+    readings = readings.filter((r) => r.id !== id);
+    delPhoto(id).catch(() => {});
+    save(); render();
+  });
+  $("zoom").addEventListener("click", () => $("zoom").close());
+
+  $("wipe").addEventListener("click", () => {
+    const typed = prompt('This deletes every reading and photo on this device. Type DELETE to confirm.');
+    if (typed === "DELETE") { readings = []; clearPhotos().catch(() => {}); save(); render(); }
+  });
+
+  // ---------- Profile ----------
+  const profile = load(PKEY, {});
+  for (const k of ["name", "addr", "landlord"]) {
+    const el = $("p-" + k);
+    el.value = profile[k] || "";
+    el.addEventListener("input", () => { profile[k] = el.value; localStorage.setItem(PKEY, JSON.stringify(profile)); });
+  }
+
+  // ---------- Print ----------
+  $("print").addEventListener("click", async () => {
+    const rows = [...readings].sort((a, b) => new Date(a.when) - new Date(b.when));
+    const photos = {};
+    await Promise.all(rows.filter((r) => r.photo).map(async (r) => {
+      photos[r.id] = await getPhoto(r.id).catch(() => null);
+    }));
+    const hasPhotos = Object.values(photos).some(Boolean);
+    const bad = rows.filter((r) => checkHeat(r).status === "bad").length;
+    const water = rows.filter((r) => r.hotwater === "no").length;
+    const range = rows.length ? `${fmt(rows[0].when)} to ${fmt(rows[rows.length - 1].when)}` : "No readings";
+    $("printable").innerHTML = `
+      <h1>Heat and Hot Water Log</h1>
+      <div class="info">
+        ${profile.name ? `<div><b>Tenant:</b> ${esc(profile.name)}</div>` : ""}
+        ${profile.addr ? `<div><b>Address:</b> ${esc(profile.addr)}</div>` : ""}
+        ${profile.landlord ? `<div><b>Landlord / management:</b> ${esc(profile.landlord)}</div>` : ""}
+        <div><b>Period:</b> ${range}</div>
+        <div><b>Readings:</b> ${rows.length} · <b>Below legal heat:</b> ${bad} · <b>No hot water:</b> ${water}</div>
+      </div>
+      <table>
+        <thead><tr><th>Date and time</th><th>Room</th><th>Inside °F</th><th>Outside °F</th><th>Heat</th><th>Hot water</th><th>Notes</th>${hasPhotos ? "<th>Photo</th>" : ""}</tr></thead>
+        <tbody>${rows.map((r) => {
+          const c = checkHeat(r);
+          return `<tr class="${c.status}"><td>${fmt(r.when)}${r.timeSource === "photo" ? "<br><small>(time from photo)</small>" : ""}${r.edited ? "<br><small>(edited)</small>" : ""}</td><td>${esc(r.room)}</td><td>${esc(r.inside)}</td>
+            <td>${r.outside == null ? "" : esc(r.outside)}</td><td>${esc(c.reason)}</td>
+            <td>${r.hotwater === "no" ? "No hot water" : r.hotwater === "ok" ? "OK" : ""}</td><td>${esc(r.note || "")}</td>
+            ${hasPhotos ? `<td>${photos[r.id] ? `<img src="${photos[r.id]}" alt="">` : ""}</td>` : ""}</tr>`;
+        }).join("")}</tbody>
+      </table>
+      <p class="foot">NYC rules (Oct 1 to May 31): 6 AM to 10 PM, at least 68°F inside when it is below 55°F outside; 10 PM to 6 AM, at least 62°F inside. Hot water at least 120°F year-round. Outside temperatures from Open-Meteo hourly weather data unless entered by hand. Printed ${fmt(new Date().toISOString())}.</p>
+      <p class="sign">I certify these readings are accurate to the best of my knowledge.<br><br>Signature: ________________________________ Date: ______________</p>`;
+    await Promise.all([...$("printable").querySelectorAll("img")].map((i) => i.decode().catch(() => {})));
+    window.print();
+  });
+
+  // ---------- CSV ----------
+  $("csv").addEventListener("click", () => {
+    const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const head = ["Date and time", "Room", "Inside F", "Outside F", "Heat check", "Hot water", "Note"];
+    const lines = [...readings].sort((a, b) => new Date(a.when) - new Date(b.when)).map((r) =>
+      [fmt(r.when), r.room, r.inside, r.outside ?? "", checkHeat(r).reason,
+       r.hotwater === "no" ? "No hot water" : r.hotwater === "ok" ? "OK" : "", r.note].map(q).join(","));
+    const blob = new Blob([[head.map(q).join(","), ...lines].join("\n")], { type: "text/csv" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "heat-receipts.csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+
+  // ---------- Chart ----------
+  function legalMin(r) {
+    const d = new Date(r.when), m = d.getMonth() + 1, h = d.getHours();
+    if (!(m >= 10 || m <= 5)) return null;
+    if (h >= 22 || h < 6) return 62;
+    if (r.outside != null && r.outside >= 55) return null;
+    return 68;
+  }
+  function drawChart() {
+    const rows = [...readings].sort((a, b) => new Date(a.when) - new Date(b.when)).slice(-60);
+    $("chart-card").hidden = rows.length < 2;
+    if (rows.length < 2) return;
+    const W = 600, H = 240, L = 36, R = 10, T = 12, B = 30;
+    const temps = rows.flatMap((r) => [r.inside, legalMin(r)]).filter((v) => v != null);
+    const lo = Math.floor(Math.min(...temps, 55) / 5) * 5, hi = Math.ceil(Math.max(...temps, 72) / 5) * 5;
+    const t0 = new Date(rows[0].when).getTime(), t1 = new Date(rows[rows.length - 1].when).getTime();
+    const x = (r) => L + (t1 === t0 ? 0.5 : (new Date(r.when).getTime() - t0) / (t1 - t0)) * (W - L - R);
+    const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+    let g = "";
+    for (let v = lo; v <= hi; v += 5) {
+      g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#ecebe7"/>`
+         + `<text x="${L - 6}" y="${y(v) + 4}" font-size="11" text-anchor="end" fill="#6b6b70">${v}°</text>`;
+    }
+    const fmtD = (t) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    g += `<text x="${L}" y="${H - 8}" font-size="11" fill="#6b6b70">${fmtD(t0)}</text>`
+       + `<text x="${W - R}" y="${H - 8}" font-size="11" fill="#6b6b70" text-anchor="end">${fmtD(t1)}</text>`;
+    const path = rows.map((r, i) => `${i ? "L" : "M"}${x(r).toFixed(1)},${y(r.inside).toFixed(1)}`).join("");
+    g += `<path d="${path}" fill="none" stroke="#c9c7c1" stroke-width="1.5"/>`;
+    for (const r of rows) {
+      const m = legalMin(r);
+      if (m != null) g += `<line x1="${x(r) - 6}" x2="${x(r) + 6}" y1="${y(m)}" y2="${y(m)}" stroke="#1d1d1f" stroke-width="2" stroke-dasharray="3 2"/>`;
+      const c = checkHeat(r).status;
+      const col = c === "bad" ? "#b42318" : c === "ok" ? "#1e7a46" : "#9a9aa0";
+      g += `<circle cx="${x(r)}" cy="${y(r.inside)}" r="4.5" fill="${col}"><title>${fmt(r.when)}: ${r.inside}°F</title></circle>`;
+    }
+    $("chart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Chart of inside temperatures against the legal minimum">${g}</svg>`;
+  }
+
+  // ---------- Complaint writer ----------
+  let letterKind = "311";
+  document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
+    document.querySelectorAll(".seg button").forEach((x) => x.classList.toggle("on", x === b));
+    letterKind = b.dataset.kind; updateLetter();
+  }));
+  $("l-from").addEventListener("change", updateLetter);
+  $("l-to").addEventListener("change", updateLetter);
+
+  function updateLetter() {
+    const from = $("l-from").value ? new Date($("l-from").value + "T00:00") : null;
+    const to = $("l-to").value ? new Date($("l-to").value + "T23:59:59") : null;
+    const rows = [...readings].sort((a, b) => new Date(a.when) - new Date(b.when))
+      .filter((r) => (!from || new Date(r.when) >= from) && (!to || new Date(r.when) <= to));
+    const bad = rows.filter((r) => checkHeat(r).status === "bad");
+    const noWater = rows.filter((r) => r.hotwater === "no");
+    if (!bad.length && !noWater.length) {
+      $("letter").textContent = rows.length
+        ? "None of the readings in this period are below the legal minimum, so there's nothing to report yet."
+        : "Log some readings first. The complaint will be written from them.";
+      return;
+    }
+    const day = (r) => new Date(r.when).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+    const time = (r) => new Date(r.when).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+    const days = [...new Set(bad.map(day))];
+    const lowest = bad.length ? bad.reduce((a, b) => (b.inside < a.inside ? b : a)) : null;
+    const span = rows.length ? `between ${day(rows[0])} and ${day(rows[rows.length - 1])}` : "";
+    const lines = bad.slice(-12).map((r) => `- ${day(r)}, ${time(r)}: ${r.inside}°F inside${r.outside != null ? `, ${r.outside}°F outside` : ""} (${checkHeat(r).reason.replace(/^./, (c) => c.toLowerCase())})`).join("\n");
+    const more = bad.length > 12 ? `\n(and ${bad.length - 12} more readings in my log)` : "";
+    const addr = profile.addr || "[your address and apartment]";
+    const name = profile.name || "[your name]";
+    const waterTxt = noWater.length ? `I also had no hot water on ${noWater.length} occasion${noWater.length > 1 ? "s" : ""} (${[...new Set(noWater.map(day))].join(", ")}).` : "";
+    let text;
+    if (letterKind === "311") {
+      text = bad.length
+        ? `My apartment at ${addr} has not had legal heat. ${span ? `I logged ${rows.length} temperature readings ${span}. ` : ""}On ${days.length} day${days.length > 1 ? "s" : ""}, the temperature was below the NYC legal minimum, as low as ${lowest.inside}°F on ${day(lowest)} at ${time(lowest)}. ${waterTxt}\n\nReadings below the legal minimum:\n${lines}${more}\n\nI have a dated log${readings.some((r) => r.photo) ? " with thermometer photos" : ""} and can provide it to an inspector.`
+        : `My apartment at ${addr} has had no hot water. ${waterTxt}`;
+    } else {
+      text = `${new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}\n\nTo: ${profile.landlord || "[landlord or management company]"}\nRe: Heat${noWater.length ? " and hot water" : ""} at ${addr}\n\nI am writing about the lack of ${bad.length ? "legal heat" : "hot water"} in my apartment. ${bad.length ? `Under NYC law, from October 1 to May 31 the inside temperature must be at least 68°F between 6 AM and 10 PM when it is below 55°F outside, and at least 62°F between 10 PM and 6 AM.\n\nI recorded ${rows.length} readings ${span}. On ${days.length} day${days.length > 1 ? "s" : ""} the temperature was below the legal minimum, as low as ${lowest.inside}°F on ${day(lowest)} at ${time(lowest)}:\n${lines}${more}\n\n` : ""}${waterTxt ? waterTxt + "\n\n" : ""}Please restore adequate heat${noWater.length ? " and hot water" : ""} right away. I am keeping a dated log and will report continued problems to 311 and HPD.\n\nSincerely,\n${name}`;
+    }
+    $("letter").textContent = text;
+  }
+  $("letter-copy").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText($("letter").textContent); $("letter-copy").textContent = "Copied"; }
+    catch { $("letter-copy").textContent = "Select the text and copy it"; }
+    setTimeout(() => { $("letter-copy").textContent = "Copy text"; }, 2000);
+  });
+
+  // ---------- Backup and restore ----------
+  $("backup").addEventListener("click", async () => {
+    const photos = {};
+    for (const r of readings.filter((r) => r.photo)) photos[r.id] = await getPhoto(r.id).catch(() => null);
+    const data = { app: "nyc-heat-log", version: 1, exported: new Date().toISOString(), profile, readings, photos };
+    const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `heat-receipts-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    $("backup-status").textContent = `Backup saved with ${readings.length} readings.`;
+  });
+  $("restore").addEventListener("change", async () => {
+    const file = $("restore").files[0];
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (data.app !== "nyc-heat-log" || !Array.isArray(data.readings)) throw new Error("not a backup");
+      const have = new Set(readings.map((r) => r.id));
+      let added = 0;
+      for (const r of data.readings) {
+        if (have.has(r.id) || typeof r.inside !== "number" || !r.when) continue;
+        readings.push(r); added++;
+        if (r.photo && data.photos && data.photos[r.id]) await putPhoto(r.id, data.photos[r.id]).catch(() => { r.photo = false; });
+      }
+      if (data.profile) for (const k of ["name", "addr", "landlord"]) {
+        if (!profile[k] && data.profile[k]) { profile[k] = data.profile[k]; $("p-" + k).value = profile[k]; }
+      }
+      localStorage.setItem(PKEY, JSON.stringify(profile));
+      readings.sort((a, b) => new Date(b.when) - new Date(a.when));
+      save(); render();
+      $("backup-status").textContent = `Restored ${added} reading${added === 1 ? "" : "s"}. ${data.readings.length - added} were already here.`;
+    } catch {
+      $("backup-status").textContent = "That file isn't a Heat Receipts backup.";
+    }
+    $("restore").value = "";
+  });
+
+  // ---------- Fill in missing outside temps once back online ----------
+  async function backfillOutside() {
+    const missing = readings.filter((r) => r.outside == null && Date.now() - new Date(r.when) < 90 * 864e5);
+    if (!missing.length || !navigator.onLine) return;
+    let changed = false;
+    for (const r of missing) {
+      try { r.outside = await fetchOutside(new Date(r.when)); changed = true; } catch { break; }
+    }
+    if (changed) { save(); render(); }
+  }
+  window.addEventListener("online", backfillOutside);
+
+  // ---------- Install as an app ----------
+  let installEvt = null;
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (!standalone) {
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    if (ios) {
+      $("install-text").textContent = "On iPhone: tap the Share button, then \"Add to Home Screen\". It opens like an app and works without signal.";
+      $("install-card").classList.add("show");
+    }
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault(); installEvt = e;
+      $("install-btn").hidden = false; $("install-card").classList.add("show");
+    });
+    $("install-btn").addEventListener("click", async () => {
+      if (!installEvt) return;
+      installEvt.prompt(); await installEvt.userChoice; installEvt = null;
+      $("install-card").classList.remove("show");
+    });
+  }
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+
+  // ---------- Start ----------
+  $("when").value = nowLocalInput();
+  render();
+  prefillOutside();
+  backfillOutside();
+
+  // Exposed for testing in the browser console.
+  window.__heatLog = { checkHeat };
+})();
+</script>
+</body>
+</html>
