@@ -163,12 +163,40 @@
     main { padding-left: 12px; padding-right: 12px; }
     header p { font-size: .88rem; margin-bottom: 12px; }
     .card { padding: 14px; }
-    .thermo-hero { gap: 14px; }
+    .thermo-hero { gap: 34px; }
+    .t3d-label { font-size: .66rem; padding: 1px 4px; }
     #thermo-big { flex-basis: 128px; height: 270px; }
     .thermo-verdict .big { font-size: 1.8rem; }
     .row { gap: 8px; }
   }
   @media print { .bottom-bar { display: none !important; } }
+  .first-log { margin-top: 12px; background: var(--accent); color: #fff; font-weight: 700; width: 100%; min-height: 48px; border-radius: 12px; }
+  /* Slide-up logging panel */
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; max-width: 640px; margin: 0 auto; max-height: 92vh; max-height: 92dvh; overflow-y: auto;
+    border-radius: 22px 22px 0 0; padding-bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateY(105%); visibility: hidden;
+    transition: transform .3s cubic-bezier(.2,.8,.2,1), visibility 0s .3s; box-shadow: 0 -10px 40px rgba(0,0,0,.18); overscroll-behavior: contain; }
+  .sheet.open { transform: none; visibility: visible; transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+  .sheet-backdrop { position: fixed; inset: 0; z-index: 35; background: rgba(0,0,0,.35); opacity: 0; pointer-events: none; transition: opacity .3s; }
+  .sheet-backdrop.open { opacity: 1; pointer-events: auto; }
+  .sheet-grab { width: 40px; height: 5px; border-radius: 3px; background: #d6d4cf; margin: -6px auto 10px; }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; }
+  .sheet-head h2 { margin: 0; }
+  .sheet-x { background: var(--grey-bg); color: var(--ink); width: 40px; height: 40px; padding: 0; border-radius: 50%; font-size: 1rem; }
+  body.sheet-open { overflow: hidden; }
+  .sheet form { margin-top: 12px; }
+  .issues { border: 0; padding: 0; margin: 0 0 12px; }
+  .issues legend { font-size: .85rem; color: var(--muted); margin-bottom: 6px; padding: 0; }
+  .issues legend span { font-size: .78rem; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { background: var(--grey-bg); color: var(--ink); border: 2px solid transparent; border-radius: 999px; padding: 8px 14px; font-size: .9rem; min-height: 40px; }
+  .chip[aria-pressed="true"] { background: var(--red-bg); border-color: var(--red); color: var(--red); font-weight: 600; }
+  .issue-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+  .issue-tags span { font-size: .75rem; background: var(--red-bg); color: var(--red); border-radius: 999px; padding: 2px 8px; }
+  .toast { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px); z-index: 50; background: #1d1d1f; color: #fff;
+    padding: 12px 16px; border-radius: 12px; font-size: .92rem; max-width: calc(100% - 32px); opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .thermo-tap { text-align: center; font-size: .8rem; color: var(--muted); margin: 2px 0 0; }
+  html.landlord .thermo-tap { display: none; }
 </style>
 <script>if (location.hash.startsWith("#share=")) document.documentElement.classList.add("landlord");</script>
 </head>
@@ -195,7 +223,8 @@
       <div id="thermo-big"></div>
       <div class="thermo-verdict" id="thermo-verdict"></div>
     </div>
-    <button type="button" class="thermo-hint" id="thermo-hint" aria-expanded="false" aria-controls="thermo-details">Tap the thermometer to see the legal minimum</button>
+    <p class="thermo-tap" id="thermo-tap">Tap the thermometer to log a reading</p>
+    <button type="button" class="thermo-hint" id="thermo-hint" aria-expanded="false" aria-controls="thermo-details">See the legal minimum and recent readings</button>
     <div id="thermo-details" hidden>
       <p class="thermo-law" id="thermo-law"></p>
       <div class="thermo-row-h" id="thermo-row-h">Recent readings <span>(tap one to show it)</span></div>
@@ -204,8 +233,10 @@
     </div>
   </section>
 
-  <section class="card tenant-only" aria-labelledby="log-h">
-    <h2 id="log-h">Log a reading</h2>
+  <div class="sheet-backdrop tenant-only" id="sheet-backdrop"></div>
+  <section class="card tenant-only sheet" id="log-sheet" role="dialog" aria-modal="true" aria-labelledby="log-h">
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <div class="sheet-head"><h2 id="log-h">Log a reading</h2><button type="button" class="sheet-x" id="sheet-close" aria-label="Close">✕</button></div>
     <form id="form">
       <div class="edit-bar" id="edit-bar">Editing a saved reading <button type="button" class="link" id="edit-cancel">Cancel</button></div>
       <label class="photo-btn">
@@ -253,6 +284,10 @@
           <option value="no">No hot water / too cold</option>
         </select>
       </div>
+      <fieldset class="issues">
+        <legend>Any problems? <span>Tap all that apply</span></legend>
+        <div class="chips" id="issue-chips"></div>
+      </fieldset>
       <div class="full">
         <label for="note">Note (optional)</label>
         <textarea id="note" placeholder="e.g. Radiators cold all evening. Called super at 7pm."></textarea>
@@ -381,6 +416,7 @@
 <nav class="bottom-bar landlord-only" aria-label="Quick actions">
   <button type="button" class="bb-main" id="bb-reply">Reply to the tenant</button>
 </nav>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="printable"></div>
 <dialog id="zoom"><img id="zoom-img" alt="Thermometer photo, full size"></dialog>
 
@@ -408,6 +444,9 @@
   const SHARE = location.hash.startsWith("#share=") ? location.hash.slice(7) : null;
   const readOnly = !!SHARE;
   if (readOnly) readings = [];
+  const ISSUES = [["radiators", "Radiators cold"], ["noheat", "No heat at all"], ["somerooms", "Only some rooms warm"],
+    ["drafts", "Drafts or broken window"], ["noise", "Banging or hissing pipes"], ["leak", "Leak from radiator or pipe"]];
+  const issueText = (r) => (r.issues || []).map((k) => (ISSUES.find((i) => i[0] === k) || [k, ""])[1]).filter(Boolean);
   // Readings from a share link or backup file come from outside this device: keep only clean, expected values.
   function cleanReading(r) {
     if (!r || typeof r !== "object") return null;
@@ -419,7 +458,8 @@
     const out = { id, when: when.toISOString(), inside, outside: num(r.outside), outsideSource: str(r.outsideSource, 80),
       room: str(r.room, 40) || "Room", hotwater: ["", "ok", "no"].includes(r.hotwater) ? r.hotwater : "", note: str(r.note, 500),
       followup: ["", "landlord", "311", "inspected", "fixed"].includes(r.followup) ? r.followup : "",
-      timeSource: r.timeSource === "photo" ? "photo" : "", photo: r.photo === true };
+      timeSource: r.timeSource === "photo" ? "photo" : "", photo: r.photo === true,
+      issues: Array.isArray(r.issues) ? r.issues.filter((k) => ISSUES.some((i) => i[0] === k)) : [] };
     for (const k of ["created", "edited", "followupAt"]) if (r[k] && !Number.isNaN(new Date(r[k]).getTime())) out[k] = new Date(r[k]).toISOString();
     return out;
   }
@@ -810,12 +850,39 @@
 
   let editingId = null;
 
+  // ---------- Slide-up panel ----------
+  let sheetOpenedAt = 0;
+  function openSheet() {
+    sheetOpenedAt = Date.now();
+    $("log-sheet").classList.add("open"); $("sheet-backdrop").classList.add("open"); document.body.classList.add("sheet-open");
+    setTimeout(() => { if (!editingId && !$("inside").value) $("inside").focus({ preventScroll: true }); }, 320);
+  }
+  function closeSheet() {
+    if (editingId) resetForm();
+    $("log-sheet").classList.remove("open"); $("sheet-backdrop").classList.remove("open"); document.body.classList.remove("sheet-open");
+  }
+  $("sheet-close").addEventListener("click", closeSheet);
+  // A tap that opens the panel also sends a click that lands on the backdrop: ignore clicks right after opening.
+  $("sheet-backdrop").addEventListener("click", () => { if (Date.now() - sheetOpenedAt > 500) closeSheet(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("log-sheet").classList.contains("open")) closeSheet(); });
+  let toastT = 0;
+  function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 4000); }
+
+  // ---------- Problem chips ----------
+  $("issue-chips").innerHTML = ISSUES.map(([k, t]) => `<button type="button" class="chip" data-issue="${k}" aria-pressed="false">${t}</button>`).join("");
+  $("issue-chips").addEventListener("click", (e) => {
+    const b = e.target.closest(".chip"); if (!b) return;
+    b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") === "true" ? "false" : "true");
+  });
+  const getIssues = () => [...document.querySelectorAll("#issue-chips .chip[aria-pressed=true]")].map((b) => b.dataset.issue);
+  const setIssues = (list) => document.querySelectorAll("#issue-chips .chip").forEach((b) => b.setAttribute("aria-pressed", (list || []).includes(b.dataset.issue) ? "true" : "false"));
+
   function resetForm() {
     editingId = null;
     $("edit-bar").classList.remove("show");
     $("form").classList.remove("editing");
     $("save-btn").textContent = "Save reading";
-    $("inside").value = ""; $("note").value = ""; $("hotwater").value = ""; $("room").selectedIndex = 0;
+    $("inside").value = ""; $("note").value = ""; $("hotwater").value = ""; $("room").selectedIndex = 0; setIssues([]);
     $("when").value = nowLocalInput(); outsideTouched = false; $("outside").value = ""; outsideSource = "";
     clearPhotoInput();
     prefillOutside();
@@ -833,6 +900,7 @@
     outsideSource = r.outsideSource || ""; $("outside-src").textContent = r.outsideSource ? "From " + r.outsideSource + "." : "";
     $("hotwater").value = r.hotwater || "";
     $("note").value = r.note || "";
+    setIssues(r.issues);
     timeSource = r.timeSource || "typed";
     if (r.photo) {
       const src = await getPhoto(r.id).catch(() => null);
@@ -841,9 +909,9 @@
     $("edit-bar").classList.add("show");
     $("form").classList.add("editing");
     $("save-btn").textContent = "Save changes";
-    $("form").scrollIntoView({ behavior: "smooth", block: "start" });
+    openSheet();
   }
-  $("edit-cancel").addEventListener("click", () => { resetForm(); setStatus(""); });
+  $("edit-cancel").addEventListener("click", () => { resetForm(); setStatus(""); closeSheet(); });
 
   $("form").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -866,6 +934,7 @@
       room: $("room").value,
       hotwater: $("hotwater").value,
       note: $("note").value.trim(),
+      issues: getIssues(),
       timeSource,
       photo: old ? old.photo : false,
       followup: old ? old.followup : "", followupAt: old ? old.followupAt : undefined,
@@ -886,9 +955,13 @@
     readings.sort((a, b) => new Date(b.when) - new Date(a.when));
     save();
     const c = checkHeat(r);
-    setStatus((old ? "Updated. " : "Saved. ") + (c.status === "bad" ? "⚠️ " : "") + c.reason + "." + photoMsg);
+    const msg = (old ? "Updated. " : "Saved. ") + (c.status === "bad" ? "⚠️ " : "") + c.reason + "." + photoMsg;
+    setStatus(msg);
     resetForm();
+    thermoSel = null;
     render();
+    closeSheet(); toast(msg);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   });
 
   function setStatus(msg) { $("status").textContent = msg; }
@@ -915,6 +988,7 @@
             <div class="when">${fmt(r.when)}</div>
             ${r.timeSource === "photo" ? '<div class="sub">Time from photo</div>' : ""}
             <div class="sub">${esc(r.room)} · Outside ${r.outside == null ? "unknown" : esc(deg(r.outside)) + (r.outsideSource ? ` <span title="${esc(r.outsideSource)}">(${esc(r.outsideSource.replace(/, .*$/, ""))})</span>` : "")}</div>
+            ${issueText(r).length ? `<div class="issue-tags">${issueText(r).map((t) => `<span>${esc(t)}</span>`).join("")}</div>` : ""}
             ${r.note ? `<div class="sub">${esc(r.note)}</div>` : ""}
             <span class="badge ${c.status}" title="${esc(c.reason)}">${label}</span> ${water}
             ${readOnly ? (r.followup ? `<div class="follow-txt">Tenant's follow-up: ${esc(followText(r.followup))}</div>` : "") : c.status === "bad" || r.hotwater === "no" ? `<div><select class="follow ${r.followup ? "set" : ""}" data-follow="${r.id}" aria-label="What happened next">
@@ -1002,7 +1076,7 @@
           const c = checkHeat(r);
           return `<tr class="${c.status}"><td>${fmt(r.when)}${r.timeSource === "photo" ? "<br><small>(time from photo)</small>" : ""}${r.created && Math.abs(new Date(r.created) - new Date(r.when)) > 10 * 60000 ? `<br><small>(logged ${fmt(r.created)})</small>` : ""}${r.edited ? "<br><small>(edited)</small>" : ""}</td><td>${esc(r.room)}</td><td>${esc(toU(r.inside))}</td>
             <td>${r.outside == null ? "" : esc(toU(r.outside)) + (r.outsideSource ? `<br><small>${esc(r.outsideSource)}</small>` : "")}</td><td>${esc(c.reason)}</td>
-            <td>${r.hotwater === "no" ? "No hot water" : r.hotwater === "ok" ? "OK" : ""}</td><td>${r.followup ? esc(followText(r.followup)) + `<br><small>${fmt(r.followupAt)}</small>` : ""}</td><td>${esc(r.note || "")}</td>
+            <td>${r.hotwater === "no" ? "No hot water" : r.hotwater === "ok" ? "OK" : ""}</td><td>${r.followup ? esc(followText(r.followup)) + `<br><small>${fmt(r.followupAt)}</small>` : ""}</td><td>${esc([issueText(r).join(", "), r.note || ""].filter(Boolean).join(". "))}</td>
             ${hasPhotos ? `<td>${photos[r.id] ? `<img src="${photos[r.id]}" alt="">` : ""}</td>` : ""}</tr>`;
         }).join("")}</tbody>
       </table>
@@ -1015,10 +1089,10 @@
   // ---------- CSV ----------
   $("csv").addEventListener("click", () => {
     const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const head = ["Date and time", "Room", `Inside ${unit}`, `Outside ${unit}`, "Outside source", "Heat check", "Hot water", "Follow-up", "Note"];
+    const head = ["Date and time", "Room", `Inside ${unit}`, `Outside ${unit}`, "Outside source", "Heat check", "Hot water", "Follow-up", "Problems", "Note"];
     const lines = [...readings].sort((a, b) => new Date(a.when) - new Date(b.when)).map((r) =>
       [fmt(r.when), r.room, toU(r.inside), toU(r.outside) ?? "", r.outsideSource || "", checkHeat(r).reason,
-       r.hotwater === "no" ? "No hot water" : r.hotwater === "ok" ? "OK" : "", followText(r.followup), r.note].map(q).join(","));
+       r.hotwater === "no" ? "No hot water" : r.hotwater === "ok" ? "OK" : "", followText(r.followup), issueText(r).join("; "), r.note].map(q).join(","));
     const blob = new Blob([[head.map(q).join(","), ...lines].join("\n")], { type: "text/csv" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -1074,30 +1148,37 @@
   }
 
   // The big thermometer is 3D (three.js) when WebGL works; otherwise the SVG one.
-  let t3d = null, t3dTried = false, thermoSel = null, thermoOpen = false;
+  let t3d = null, t3dTried = false, thermoSel = null;
+  // The thermometer itself opens the logging panel; the dashed button shows the legal minimum and recent readings.
+  let thermoOpen = false;
   function toggleThermo(force) {
     thermoOpen = force == null ? !thermoOpen : force;
     $("thermo-details").hidden = !thermoOpen;
     $("thermo-big").classList.toggle("open", thermoOpen);
     $("thermo-hint").setAttribute("aria-expanded", thermoOpen);
-    $("thermo-hint").textContent = thermoOpen ? "Hide details" : "Tap the thermometer to see the legal minimum";
-    if (thermoOpen) { const sel = document.querySelector(".thermo-mini.sel"); if (sel) sel.scrollIntoView({ block: "nearest", inline: "nearest" }); }
+    $("thermo-hint").textContent = thermoOpen ? "Hide details" : "See the legal minimum and recent readings";
+    if (thermoOpen) { const row = $("thermo-row"), sel = row.querySelector(".sel"); if (sel) row.scrollLeft = sel.offsetLeft - row.clientWidth + sel.offsetWidth + 8; }
   }
   $("thermo-hint").addEventListener("click", () => toggleThermo());
-  $("thermo-big").addEventListener("click", (e) => { if (!t3d) toggleThermo(); });
+  const thermoTap = () => { if (!readOnly) openSheet(); };
+  $("thermo-big").addEventListener("click", () => { if (!t3d) thermoTap(); });
   $("thermo-row").addEventListener("click", (e) => {
     const b = e.target.closest(".thermo-mini"); if (!b) return;
     thermoSel = b.dataset.id; drawChart();
   });
   function drawChart() {
-    $("chart-card").hidden = readings.length === 0;
-    if (!readings.length) { thermoSel = null; return; }
+    // Always show the thermometer. With no readings yet it shows today's legal minimum and invites a first reading.
+    const empty = readings.length === 0;
+    $("chart-card").hidden = false;
+    $("chart-card").classList.toggle("empty", empty);
+    if (empty) thermoSel = null;
     thermoN = 0;
     const sorted = [...readings].sort((a, b) => new Date(b.when) - new Date(a.when));
-    const shown = sorted.find((r) => r.id === thermoSel) || sorted[0];
+    const shown = empty ? { id: "", when: new Date().toISOString(), inside: 44, outside: null } : sorted.find((r) => r.id === thermoSel) || sorted[0];
     const isLatest = shown === sorted[0];
-    const c = checkHeat(shown), min = legalMin(shown);
+    const c = empty ? { status: "na", reason: "" } : checkHeat(shown), min = legalMin(shown);
     const big = $("thermo-big");
+    big.classList.toggle("open", thermoOpen || empty);
     if (!t3dTried) {
       t3dTried = true;
       const probe = document.createElement("canvas");
@@ -1105,8 +1186,7 @@
         big.innerHTML = thermoSvg(shown, 150, true);
         import("./thermo3d.js").then((m) => {
           big.innerHTML = ""; big.classList.remove("svg");
-          t3d = m.mount(big, { onTap: () => toggleThermo() });
-          big.classList.toggle("open", thermoOpen);
+          t3d = m.mount(big, { onTap: thermoTap });
           drawChart();
         }).catch(() => {});
       }
@@ -1114,11 +1194,24 @@
     if (t3d) {
       t3d.set({ insideF: shown.inside, minF: min, status: c.status,
         minText: min == null ? "" : "legal min<br>" + esc(deg(min)),
-        ariaLabel: `3D thermometer showing ${deg(shown.inside)}${min != null ? ", legal minimum " + deg(min) : ""}. Press to show details.` });
+        ariaLabel: empty ? `3D thermometer${min != null ? ", legal minimum right now " + deg(min) : ""}. No readings yet.` : `3D thermometer showing ${deg(shown.inside)}${min != null ? ", legal minimum " + deg(min) : ""}. ${readOnly ? "" : " Press to log a reading."}` });
     } else {
       big.classList.add("svg");
       big.innerHTML = thermoSvg(shown, 150, true);
     }
+    if (empty) {
+      big.classList.add("open");
+      if (thermoOpen) toggleThermo(false);
+      big.classList.add("open");
+      $("thermo-hint").hidden = true;
+      $("thermo-verdict").innerHTML = `<div class="src">No readings yet</div><div class="big na">--°${unit}</div>
+        <p>${min != null ? `The ring shows the legal minimum right now: <b>${deg(min)}</b>.` : "No heat minimum applies right now (heat season is October 1 to May 31)."}</p>
+        <button type="button" class="first-log" id="first-log">＋ Log your first reading</button>`;
+      const fl = $("first-log"); if (fl && !readOnly) fl.addEventListener("click", openSheet); else if (fl) fl.remove();
+      $("thermo-row").innerHTML = "";
+      return;
+    }
+    $("thermo-hint").hidden = false;
     const diff = min == null ? null : Math.round((toU(min) - toU(shown.inside)) * 10) / 10;
     let law;
     if (c.status === "bad") law = `<b>${diff}°${unit} too cold.</b> The legal minimum at this time is ${deg(min)}.`;
@@ -1166,7 +1259,7 @@
     const days = [...new Set(bad.map(day))];
     const lowest = bad.length ? bad.reduce((a, b) => (b.inside < a.inside ? b : a)) : null;
     const span = rows.length ? `between ${day(rows[0])} and ${day(rows[rows.length - 1])}` : "";
-    const lines = bad.slice(-12).map((r) => `- ${day(r)}, ${time(r)}: ${deg(r.inside)} inside${r.outside != null ? `, ${deg(r.outside)} outside` : ""} (${checkHeat(r).reason.replace(/^./, (c) => c.toLowerCase())})`).join("\n");
+    const lines = bad.slice(-12).map((r) => `- ${day(r)}, ${time(r)}: ${deg(r.inside)} inside${r.outside != null ? `, ${deg(r.outside)} outside` : ""} (${checkHeat(r).reason.replace(/^./, (c) => c.toLowerCase())})${issueText(r).length ? "; " + issueText(r).join(", ").toLowerCase() : ""}`).join("\n");
     const more = bad.length > 12 ? `\n(and ${bad.length - 12} more readings in my log)` : "";
     const addr = profile.addr || "[your address and apartment]";
     const name = profile.name || "[your name]";
@@ -1293,7 +1386,7 @@
     const data = { v: 1, at: new Date().toISOString(),
       p: withProfile ? { name: profile.name || "", addr: profile.addr || "", landlord: profile.landlord || "" } : {},
       r: readings.map((r) => ({ id: r.id, when: r.when, inside: r.inside, outside: r.outside, outsideSource: r.outsideSource || "",
-        room: r.room, hotwater: r.hotwater, note: r.note || "", followup: r.followup || "", timeSource: r.timeSource })) };
+        room: r.room, hotwater: r.hotwater, note: r.note || "", followup: r.followup || "", timeSource: r.timeSource, issues: r.issues || [] })) };
     const raw = new TextEncoder().encode(JSON.stringify(data));
     const body = "CompressionStream" in window ? "z" + b64u(await pipe(raw, new CompressionStream("deflate-raw"))) : "j" + b64u(raw);
     return location.origin + location.pathname + "#share=" + body;
@@ -1347,7 +1440,7 @@
   $("reply-note").addEventListener("input", updateReply);
   $("reply-copy").addEventListener("click", () => navigator.clipboard.writeText($("reply-text").textContent).catch(() => {}));
   const goTo = (id) => $(id).scrollIntoView({ behavior: "smooth", block: "start" });
-  $("bb-log").addEventListener("click", () => { goTo("log-h"); setTimeout(() => $("inside").focus({ preventScroll: true }), 450); });
+  $("bb-log").addEventListener("click", openSheet);
   $("bb-share").addEventListener("click", () => goTo("share-h"));
   $("bb-reply").addEventListener("click", () => goTo("reply-h"));
   $("ll-own").addEventListener("click", (e) => { e.preventDefault(); location.href = location.pathname; });
