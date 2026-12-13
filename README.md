@@ -12,6 +12,7 @@ New York City logged about 250,000 heat complaints between July 2024 and June 20
 - **Prints a dated, signable log** with photos and the time each reading was logged, ready for 311, HPD, or housing court.
 - **Writes the complaint for you.** It drafts a 311 message or a letter to your landlord from your readings.
 - **Charts your apartment's temperature** against the legal minimum.
+- **°F or °C.** Shows Fahrenheit by default, with a one-tap switch to Celsius. Every temperature is labeled with its unit.
 - **Private by design.** Readings and photos stay on your device and nothing is uploaded. You can back up to a file and restore it.
 - **Installs like an app** and works offline.
 

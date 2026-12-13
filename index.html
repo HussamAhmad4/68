@@ -43,7 +43,7 @@
   .stat.bad { background: var(--red-bg); color: var(--red); }
   .reading { border-top: 1px solid var(--line); padding: 10px 0; display: flex; gap: 12px; align-items: flex-start; }
   .reading:first-child { border-top: 0; }
-  .temp { font-size: 1.4rem; font-weight: 700; min-width: 62px; }
+  .temp { font-size: 1.25rem; font-weight: 700; min-width: 78px; white-space: nowrap; }
   .meta { flex: 1; font-size: .9rem; }
   .meta .when { font-weight: 600; }
   .meta .sub { color: var(--muted); }
@@ -77,6 +77,9 @@
   .edit-bar.show { display: flex; }
   .install { display: none; }
   .install.show { display: block; }
+  .unit-toggle { display: inline-flex; background: var(--grey-bg); border-radius: 999px; padding: 3px; margin-bottom: 14px; }
+  .unit-toggle button { padding: 6px 14px; border-radius: 999px; background: none; font-weight: 600; color: var(--muted); }
+  .unit-toggle button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
   footer { font-size: .78rem; color: var(--muted); text-align: center; margin-top: 24px; }
 
   /* Printable log */
@@ -103,6 +106,9 @@
   <header>
     <h1>Heat Receipts</h1>
     <p>Free, private proof your apartment is too cold. Record its temperature, see when it breaks the city's heat rules, and print a dated log for 311, your landlord or housing court.</p>
+    <div class="unit-toggle" role="group" aria-label="Temperature unit">
+      <button type="button" data-unit="F">°F</button><button type="button" data-unit="C">°C</button>
+    </div>
   </header>
 
   <section class="card" aria-labelledby="log-h">
@@ -124,7 +130,7 @@
       <div class="or">The date and time fill in from the photo. You can also just type a reading.</div>
       <div class="row big">
         <div>
-          <label for="inside">Inside temp (°F)</label>
+          <label for="inside">Inside temp (<span class="u">°F</span>)</label>
           <input id="inside" type="number" inputmode="decimal" step="0.1" min="0" max="110" required placeholder="64">
         </div>
         <div>
@@ -141,7 +147,7 @@
           <input id="when" type="datetime-local" required>
         </div>
         <div>
-          <label for="outside">Outside temp (°F)</label>
+          <label for="outside">Outside temp (<span class="u">°F</span>)</label>
           <input id="outside" type="number" inputmode="decimal" step="0.1" placeholder="auto">
           <div class="hint">Filled in automatically. You can type your own.</div>
         </div>
@@ -150,7 +156,7 @@
         <label for="hotwater">Hot water</label>
         <select id="hotwater">
           <option value="">Not checked</option>
-          <option value="ok">Hot water OK (120°F or more)</option>
+          <option value="ok">Hot water OK (<span class="dg" data-f="120">120°F</span> or more)</option>
           <option value="no">No hot water / too cold</option>
         </select>
       </div>
@@ -241,9 +247,9 @@
       <summary>NYC heat rules</summary>
       <ul>
         <li><b>Heat season</b> runs October 1 to May 31.</li>
-        <li><b>Daytime (6 AM to 10 PM):</b> if it's below 55°F outside, it must be at least 68°F inside.</li>
-        <li><b>Nighttime (10 PM to 6 AM):</b> it must be at least 62°F inside, whatever the weather.</li>
-        <li><b>Hot water</b> must be at least 120°F at the tap all year.</li>
+        <li><b>Daytime (6 AM to 10 PM):</b> if it's below <span class="dg" data-f="55">55°F</span> outside, it must be at least <span class="dg" data-f="68">68°F</span> inside.</li>
+        <li><b>Nighttime (10 PM to 6 AM):</b> it must be at least <span class="dg" data-f="62">62°F</span> inside, whatever the weather.</li>
+        <li><b>Hot water</b> must be at least <span class="dg" data-f="120">120°F</span> at the tap all year.</li>
       </ul>
       <p>To report a problem, call 311 or use <a href="https://portal.311.nyc.gov/" target="_blank" rel="noopener">311 online</a>. For help, see the city's <a href="https://www.nyc.gov/site/hpd/services-and-information/heat-and-hot-water-information.page" target="_blank" rel="noopener">heat and hot water page</a>.</p>
     </details>
@@ -267,6 +273,12 @@
   const PKEY = "nyc-heat-log-profile-v1";
 
   const $ = (id) => document.getElementById(id);
+
+  // ---------- Units: everything is stored in °F (the law is written in °F); shown in the chosen unit ----------
+  let unit = localStorage.getItem("heat-receipts-unit") === "C" ? "C" : "F";
+  const toU = (f) => (f == null || f === "" || Number.isNaN(f)) ? null : unit === "C" ? Math.round((f - 32) * 50 / 9) / 10 : f;
+  const fromU = (v) => unit === "C" ? Math.round((v * 9 / 5 + 32) * 10) / 10 : v;
+  const deg = (f) => `${toU(f)}°${unit}`;
   let readings = load(KEY, []);
   let coords = null;
 
@@ -370,18 +382,18 @@
     const night = hour >= 22 || hour < 6;
     if (night) {
       return r.inside < 62
-        ? { status: "bad", reason: "Below 62°F at night" }
-        : { status: "ok", reason: "Meets night rule (62°F)" };
+        ? { status: "bad", reason: `Below ${deg(62)} at night` }
+        : { status: "ok", reason: `Meets night rule (${deg(62)})` };
     }
     if (r.outside == null || Number.isNaN(r.outside)) {
       return r.inside < 68
-        ? { status: "na", reason: "Below 68°F; add outside temp to check" }
-        : { status: "ok", reason: "Meets day rule (68°F)" };
+        ? { status: "na", reason: `Below ${deg(68)}; add outside temp to check` }
+        : { status: "ok", reason: `Meets day rule (${deg(68)})` };
     }
-    if (r.outside >= 55) return { status: "ok", reason: "Outside is 55°F or warmer, day rule doesn't apply" };
+    if (r.outside >= 55) return { status: "ok", reason: `Outside is ${deg(55)} or warmer, day rule doesn't apply` };
     return r.inside < 68
-      ? { status: "bad", reason: "Below 68°F in daytime with outside under 55°F" }
-      : { status: "ok", reason: "Meets day rule (68°F)" };
+      ? { status: "bad", reason: `Below ${deg(68)} in daytime with outside under ${deg(55)}` }
+      : { status: "ok", reason: `Meets day rule (${deg(68)})` };
   }
 
 
@@ -460,7 +472,7 @@
       const m = t.match(/(\d{2,3})(?:\.(\d))?/);
       if (!m) continue;
       let v = parseFloat(m[1] + (m[2] ? "." + m[2] : ""));
-      const isC = /C/.test(t) && !/F/.test(t);
+      const isC = (/C/.test(t) || (unit === "C" && v <= 40)) && !/F/.test(t);
       if (isC && v >= 5 && v <= 35) v = Math.round((v * 9 / 5 + 32) * 10) / 10;
       if (v > 120 && !m[2] && m[1].length === 3) v = v / 10; // "645" usually means 64.5 with a missed dot
       if (v < 35 || v > 99) continue;
@@ -559,12 +571,12 @@
       const pick = await readTempFromPhoto(pendingPhoto);
       if (pendingPhoto !== photoAtStart) return; // a different photo was picked meanwhile
       if (pick && pick.conf >= 60) {
-        if ($("inside").value === "" || insideFromOcr) { $("inside").value = pick.v; insideFromOcr = true; }
-        $("ocr-note").textContent = `Read ${pick.v}°F from the photo. Check it matches before saving.`;
+        if ($("inside").value === "" || insideFromOcr) { $("inside").value = toU(pick.v); insideFromOcr = true; }
+        $("ocr-note").textContent = `Read ${deg(pick.v)} from the photo. Check it matches before saving.`;
       } else if (pick) {
         // Not sure: suggest it, but don't fill it in.
-        $("ocr-note").innerHTML = `Is it <b>${pick.v}°F</b>? <button type="button" class="link" id="ocr-use">Use ${pick.v}</button> or type the number.`;
-        $("ocr-use").onclick = () => { $("inside").value = pick.v; insideFromOcr = true; $("ocr-note").textContent = `Using ${pick.v}°F. Check it matches the photo.`; };
+        $("ocr-note").innerHTML = `Is it <b>${deg(pick.v)}</b>? <button type="button" class="link" id="ocr-use">Use ${toU(pick.v)}</button> or type the number.`;
+        $("ocr-use").onclick = () => { $("inside").value = toU(pick.v); insideFromOcr = true; $("ocr-note").textContent = `Using ${deg(pick.v)}. Check it matches the photo.`; };
       } else {
         $("ocr-note").textContent = "Couldn't read a temperature from the photo. Please type it in.";
       }
@@ -592,7 +604,7 @@
     $("outside").placeholder = "loading…";
     try {
       const t = await fetchOutside(new Date(when));
-      if (!outsideTouched) $("outside").value = t;
+      if (!outsideTouched) $("outside").value = toU(t);
     } catch {
       $("outside").placeholder = "type it in";
     }
@@ -617,10 +629,10 @@
     if (!r) return;
     clearPhotoInput();
     editingId = id;
-    $("inside").value = r.inside;
+    $("inside").value = toU(r.inside);
     $("room").value = r.room;
     $("when").value = toLocalInput(new Date(r.when));
-    $("outside").value = r.outside ?? ""; outsideTouched = true;
+    $("outside").value = r.outside == null ? "" : toU(r.outside); outsideTouched = true;
     $("hotwater").value = r.hotwater || "";
     $("note").value = r.note || "";
     timeSource = r.timeSource || "typed";
@@ -637,9 +649,10 @@
 
   $("form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const inside = parseFloat($("inside").value);
-    if (Number.isNaN(inside)) return;
-    let outside = $("outside").value === "" ? null : parseFloat($("outside").value);
+    const insideRaw = parseFloat($("inside").value);
+    if (Number.isNaN(insideRaw)) return;
+    const inside = fromU(insideRaw);
+    let outside = $("outside").value === "" ? null : fromU(parseFloat($("outside").value));
     const when = new Date($("when").value);
     if (outside == null) {
       setStatus("Getting outside temperature…");
@@ -693,12 +706,12 @@
         const label = c.status === "bad" ? "Below legal heat" : c.status === "ok" ? "OK" : "Not checked";
         const water = r.hotwater === "no" ? '<span class="badge bad">No hot water</span> ' : "";
         return `<div class="reading">
-          <div class="temp">${esc(r.inside)}°</div>
+          <div class="temp">${esc(deg(r.inside))}</div>
           ${r.photo ? `<img class="thumb" data-photo="${r.id}" alt="Thermometer photo">` : ""}
           <div class="meta">
             <div class="when">${fmt(r.when)}</div>
             ${r.timeSource === "photo" ? '<div class="sub">Time from photo</div>' : ""}
-            <div class="sub">${esc(r.room)} · Outside ${r.outside == null ? "unknown" : esc(r.outside) + "°F"}</div>
+            <div class="sub">${esc(r.room)} · Outside ${r.outside == null ? "unknown" : esc(deg(r.outside))}</div>
             ${r.note ? `<div class="sub">${esc(r.note)}</div>` : ""}
             <span class="badge ${c.status}" title="${esc(c.reason)}">${label}</span> ${water}
           </div>
@@ -767,16 +780,16 @@
         <div><b>Readings:</b> ${rows.length} · <b>Below legal heat:</b> ${bad} · <b>No hot water:</b> ${water}</div>
       </div>
       <table>
-        <thead><tr><th>Date and time</th><th>Room</th><th>Inside °F</th><th>Outside °F</th><th>Heat</th><th>Hot water</th><th>Notes</th>${hasPhotos ? "<th>Photo</th>" : ""}</tr></thead>
+        <thead><tr><th>Date and time</th><th>Room</th><th>Inside °${unit}</th><th>Outside °${unit}</th><th>Heat</th><th>Hot water</th><th>Notes</th>${hasPhotos ? "<th>Photo</th>" : ""}</tr></thead>
         <tbody>${rows.map((r) => {
           const c = checkHeat(r);
-          return `<tr class="${c.status}"><td>${fmt(r.when)}${r.timeSource === "photo" ? "<br><small>(time from photo)</small>" : ""}${r.created && Math.abs(new Date(r.created) - new Date(r.when)) > 10 * 60000 ? `<br><small>(logged ${fmt(r.created)})</small>` : ""}${r.edited ? "<br><small>(edited)</small>" : ""}</td><td>${esc(r.room)}</td><td>${esc(r.inside)}</td>
-            <td>${r.outside == null ? "" : esc(r.outside)}</td><td>${esc(c.reason)}</td>
+          return `<tr class="${c.status}"><td>${fmt(r.when)}${r.timeSource === "photo" ? "<br><small>(time from photo)</small>" : ""}${r.created && Math.abs(new Date(r.created) - new Date(r.when)) > 10 * 60000 ? `<br><small>(logged ${fmt(r.created)})</small>` : ""}${r.edited ? "<br><small>(edited)</small>" : ""}</td><td>${esc(r.room)}</td><td>${esc(toU(r.inside))}</td>
+            <td>${r.outside == null ? "" : esc(toU(r.outside))}</td><td>${esc(c.reason)}</td>
             <td>${r.hotwater === "no" ? "No hot water" : r.hotwater === "ok" ? "OK" : ""}</td><td>${esc(r.note || "")}</td>
             ${hasPhotos ? `<td>${photos[r.id] ? `<img src="${photos[r.id]}" alt="">` : ""}</td>` : ""}</tr>`;
         }).join("")}</tbody>
       </table>
-      <p class="foot">NYC rules (Oct 1 to May 31): 6 AM to 10 PM, at least 68°F inside when it is below 55°F outside; 10 PM to 6 AM, at least 62°F inside. Hot water at least 120°F year-round. Outside temperatures from Open-Meteo hourly weather data unless entered by hand. Printed ${fmt(new Date().toISOString())}.</p>
+      <p class="foot">NYC rules (Oct 1 to May 31): 6 AM to 10 PM, at least 68°F${unit === "C" ? " (20°C)" : ""} inside when it is below 55°F${unit === "C" ? " (12.8°C)" : ""} outside; 10 PM to 6 AM, at least 62°F${unit === "C" ? " (16.7°C)" : ""} inside. Hot water at least 120°F${unit === "C" ? " (48.9°C)" : ""} year-round. Outside temperatures from Open-Meteo hourly weather data unless entered by hand. Printed ${fmt(new Date().toISOString())}.</p>
       <p class="sign">I certify these readings are accurate to the best of my knowledge.<br><br>Signature: ________________________________ Date: ______________</p>`;
     await Promise.all([...$("printable").querySelectorAll("img")].map((i) => i.decode().catch(() => {})));
     window.print();
@@ -785,9 +798,9 @@
   // ---------- CSV ----------
   $("csv").addEventListener("click", () => {
     const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const head = ["Date and time", "Room", "Inside F", "Outside F", "Heat check", "Hot water", "Note"];
+    const head = ["Date and time", "Room", `Inside ${unit}`, `Outside ${unit}`, "Heat check", "Hot water", "Note"];
     const lines = [...readings].sort((a, b) => new Date(a.when) - new Date(b.when)).map((r) =>
-      [fmt(r.when), r.room, r.inside, r.outside ?? "", checkHeat(r).reason,
+      [fmt(r.when), r.room, toU(r.inside), toU(r.outside) ?? "", checkHeat(r).reason,
        r.hotwater === "no" ? "No hot water" : r.hotwater === "ok" ? "OK" : "", r.note].map(q).join(","));
     const blob = new Blob([[head.map(q).join(","), ...lines].join("\n")], { type: "text/csv" });
     const a = document.createElement("a");
@@ -810,28 +823,29 @@
     const rows = [...readings].sort((a, b) => new Date(a.when) - new Date(b.when)).slice(-60);
     $("chart-card").hidden = rows.length < 2;
     if (rows.length < 2) return;
-    const W = 600, H = 240, L = 36, R = 10, T = 12, B = 30;
-    const temps = rows.flatMap((r) => [r.inside, legalMin(r)]).filter((v) => v != null);
-    const lo = Math.floor(Math.min(...temps, 55) / 5) * 5, hi = Math.ceil(Math.max(...temps, 72) / 5) * 5;
+    const W = 600, H = 240, L = 44, R = 10, T = 12, B = 30;
+    const temps = rows.flatMap((r) => [toU(r.inside), toU(legalMin(r))]).filter((v) => v != null);
+    const step = unit === "C" ? 2 : 5;
+    const lo = Math.floor(Math.min(...temps, toU(55)) / step) * step, hi = Math.ceil(Math.max(...temps, toU(72)) / step) * step;
     const t0 = new Date(rows[0].when).getTime(), t1 = new Date(rows[rows.length - 1].when).getTime();
     const x = (r) => L + (t1 === t0 ? 0.5 : (new Date(r.when).getTime() - t0) / (t1 - t0)) * (W - L - R);
     const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
     let g = "";
-    for (let v = lo; v <= hi; v += 5) {
+    for (let v = lo; v <= hi; v += step) {
       g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#ecebe7"/>`
-         + `<text x="${L - 6}" y="${y(v) + 4}" font-size="11" text-anchor="end" fill="#6b6b70">${v}°</text>`;
+         + `<text x="${L - 6}" y="${y(v) + 4}" font-size="11" text-anchor="end" fill="#6b6b70">${v}°${unit}</text>`;
     }
     const fmtD = (t) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
     g += `<text x="${L}" y="${H - 8}" font-size="11" fill="#6b6b70">${fmtD(t0)}</text>`
        + `<text x="${W - R}" y="${H - 8}" font-size="11" fill="#6b6b70" text-anchor="end">${fmtD(t1)}</text>`;
-    const path = rows.map((r, i) => `${i ? "L" : "M"}${x(r).toFixed(1)},${y(r.inside).toFixed(1)}`).join("");
+    const path = rows.map((r, i) => `${i ? "L" : "M"}${x(r).toFixed(1)},${y(toU(r.inside)).toFixed(1)}`).join("");
     g += `<path d="${path}" fill="none" stroke="#c9c7c1" stroke-width="1.5"/>`;
     for (const r of rows) {
       const m = legalMin(r);
-      if (m != null) g += `<line x1="${x(r) - 6}" x2="${x(r) + 6}" y1="${y(m)}" y2="${y(m)}" stroke="#1d1d1f" stroke-width="2" stroke-dasharray="3 2"/>`;
+      if (m != null) g += `<line x1="${x(r) - 6}" x2="${x(r) + 6}" y1="${y(toU(m))}" y2="${y(toU(m))}" stroke="#1d1d1f" stroke-width="2" stroke-dasharray="3 2"/>`;
       const c = checkHeat(r).status;
       const col = c === "bad" ? "#b42318" : c === "ok" ? "#1e7a46" : "#9a9aa0";
-      g += `<circle cx="${x(r)}" cy="${y(r.inside)}" r="4.5" fill="${col}"><title>${fmt(r.when)}: ${r.inside}°F</title></circle>`;
+      g += `<circle cx="${x(r)}" cy="${y(toU(r.inside))}" r="4.5" fill="${col}"><title>${fmt(r.when)}: ${deg(r.inside)}</title></circle>`;
     }
     $("chart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Chart of inside temperatures against the legal minimum">${g}</svg>`;
   }
@@ -863,7 +877,7 @@
     const days = [...new Set(bad.map(day))];
     const lowest = bad.length ? bad.reduce((a, b) => (b.inside < a.inside ? b : a)) : null;
     const span = rows.length ? `between ${day(rows[0])} and ${day(rows[rows.length - 1])}` : "";
-    const lines = bad.slice(-12).map((r) => `- ${day(r)}, ${time(r)}: ${r.inside}°F inside${r.outside != null ? `, ${r.outside}°F outside` : ""} (${checkHeat(r).reason.replace(/^./, (c) => c.toLowerCase())})`).join("\n");
+    const lines = bad.slice(-12).map((r) => `- ${day(r)}, ${time(r)}: ${deg(r.inside)} inside${r.outside != null ? `, ${deg(r.outside)} outside` : ""} (${checkHeat(r).reason.replace(/^./, (c) => c.toLowerCase())})`).join("\n");
     const more = bad.length > 12 ? `\n(and ${bad.length - 12} more readings in my log)` : "";
     const addr = profile.addr || "[your address and apartment]";
     const name = profile.name || "[your name]";
@@ -871,10 +885,10 @@
     let text;
     if (letterKind === "311") {
       text = bad.length
-        ? `My apartment at ${addr} has not had legal heat. ${span ? `I logged ${rows.length} temperature readings ${span}. ` : ""}On ${days.length} day${days.length > 1 ? "s" : ""}, the temperature was below the NYC legal minimum, as low as ${lowest.inside}°F on ${day(lowest)} at ${time(lowest)}. ${waterTxt}\n\nReadings below the legal minimum:\n${lines}${more}\n\nI have a dated log${readings.some((r) => r.photo) ? " with thermometer photos" : ""} and can provide it to an inspector.`
+        ? `My apartment at ${addr} has not had legal heat. ${span ? `I logged ${rows.length} temperature readings ${span}. ` : ""}On ${days.length} day${days.length > 1 ? "s" : ""}, the temperature was below the NYC legal minimum, as low as ${deg(lowest.inside)} on ${day(lowest)} at ${time(lowest)}. ${waterTxt}\n\nReadings below the legal minimum:\n${lines}${more}\n\nI have a dated log${readings.some((r) => r.photo) ? " with thermometer photos" : ""} and can provide it to an inspector.`
         : `My apartment at ${addr} has had no hot water. ${waterTxt}`;
     } else {
-      text = `${new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}\n\nTo: ${profile.landlord || "[landlord or management company]"}\nRe: Heat${noWater.length ? " and hot water" : ""} at ${addr}\n\nI am writing about the lack of ${bad.length ? "legal heat" : "hot water"} in my apartment. ${bad.length ? `Under NYC law, from October 1 to May 31 the inside temperature must be at least 68°F between 6 AM and 10 PM when it is below 55°F outside, and at least 62°F between 10 PM and 6 AM.\n\nI recorded ${rows.length} readings ${span}. On ${days.length} day${days.length > 1 ? "s" : ""} the temperature was below the legal minimum, as low as ${lowest.inside}°F on ${day(lowest)} at ${time(lowest)}:\n${lines}${more}\n\n` : ""}${waterTxt ? waterTxt + "\n\n" : ""}Please restore adequate heat${noWater.length ? " and hot water" : ""} right away. I am keeping a dated log and will report continued problems to 311 and HPD.\n\nSincerely,\n${name}`;
+      text = `${new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}\n\nTo: ${profile.landlord || "[landlord or management company]"}\nRe: Heat${noWater.length ? " and hot water" : ""} at ${addr}\n\nI am writing about the lack of ${bad.length ? "legal heat" : "hot water"} in my apartment. ${bad.length ? `Under NYC law, from October 1 to May 31 the inside temperature must be at least 68°F between 6 AM and 10 PM when it is below 55°F outside, and at least 62°F between 10 PM and 6 AM.${unit === "C" ? " (68°F is 20°C, 55°F is 12.8°C, 62°F is 16.7°C.)" : ""}\n\nI recorded ${rows.length} readings ${span}. On ${days.length} day${days.length > 1 ? "s" : ""} the temperature was below the legal minimum, as low as ${deg(lowest.inside)} on ${day(lowest)} at ${time(lowest)}:\n${lines}${more}\n\n` : ""}${waterTxt ? waterTxt + "\n\n" : ""}Please restore adequate heat${noWater.length ? " and hot water" : ""} right away. I am keeping a dated log and will report continued problems to 311 and HPD.\n\nSincerely,\n${name}`;
     }
     $("letter").textContent = text;
   }
@@ -958,8 +972,28 @@
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }
 
+  // ---------- Unit switch ----------
+  function applyUnit() {
+    document.querySelectorAll(".unit-toggle button").forEach((b) => b.classList.toggle("on", b.dataset.unit === unit));
+    document.querySelectorAll(".u").forEach((el) => { el.textContent = "°" + unit; });
+    document.querySelectorAll(".dg").forEach((el) => { el.textContent = deg(+el.dataset.f); });
+    $("hotwater").options[1].textContent = `Hot water OK (${deg(120)} or more)`;
+    $("inside").placeholder = String(toU(64));
+  }
+  document.querySelectorAll(".unit-toggle button").forEach((b) => b.addEventListener("click", () => {
+    if (b.dataset.unit === unit) return;
+    // Convert anything already typed into the form.
+    const asF = ["inside", "outside"].map((id) => $(id).value === "" ? null : fromU(parseFloat($(id).value)));
+    unit = b.dataset.unit;
+    ["inside", "outside"].forEach((id, i) => { if (asF[i] != null) $(id).value = toU(asF[i]); });
+    localStorage.setItem("heat-receipts-unit", unit);
+    applyUnit(); render();
+    if ($("ocr-note").textContent) $("ocr-note").textContent = "";
+  }));
+
   // ---------- Start ----------
   $("when").value = nowLocalInput();
+  applyUnit();
   render();
   prefillOutside();
   backfillOutside();
