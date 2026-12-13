@@ -743,6 +743,8 @@
     } else if (old && old.photo && !$("preview").classList.contains("show")) {
       await delPhoto(r.id).catch(() => {}); r.photo = false; // photo removed while editing
     }
+    // Ask the browser to keep this app's data even when the phone is low on space.
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     readings = readings.filter((x) => x.id !== r.id);
     readings.push(r);
     readings.sort((a, b) => new Date(b.when) - new Date(a.when));
