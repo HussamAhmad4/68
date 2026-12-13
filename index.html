@@ -65,8 +65,21 @@
   .thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); cursor: zoom-in; }
   dialog { border: 0; border-radius: 12px; padding: 0; max-width: 95vw; }
   dialog img { display: block; max-width: 95vw; max-height: 85vh; }
-  .thermo-hero { display: flex; align-items: center; gap: 16px; }
-  #thermo-big { flex: 0 0 150px; }
+  .thermo-hero { display: flex; align-items: center; gap: 28px; }
+  #thermo-big { flex: 0 0 150px; height: 300px; position: relative; }
+  #thermo-big.svg { height: auto; cursor: pointer; }
+  .t3d-label { position: absolute; transform: translate(4px, -50%); font-size: .72rem; font-weight: 700; line-height: 1.15; color: var(--ink);
+    background: rgba(255,255,255,.85); border-radius: 6px; padding: 2px 5px; pointer-events: none; white-space: nowrap; transition: opacity .25s; }
+  #thermo-big:not(.open) .t3d-label { opacity: 0; }
+  .thermo-verdict .src { color: var(--muted); font-size: .8rem; }
+  .thermo-verdict .out { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line, #e5e3de); }
+  .thermo-verdict .out b { font-size: 1.15rem; }
+  .thermo-hint { display: block; width: 100%; margin-top: 8px; background: none; border: 1px dashed #cfcdc7; color: var(--muted); font-size: .85rem; padding: 8px; border-radius: 10px; cursor: pointer; }
+  .thermo-hint[aria-expanded="true"] { border-style: solid; }
+  .thermo-law { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: #f6f5f2; font-size: .92rem; }
+  .thermo-row-h span { font-weight: 400; color: var(--muted); }
+  .thermo-mini { cursor: pointer; border-radius: 8px; border: 2px solid transparent; background: none; padding: 2px 0; font: inherit; }
+  .thermo-mini.sel { border-color: #1d1d1f; }
   .thermo-verdict { flex: 1; }
   .thermo-verdict .big { font-size: 2rem; font-weight: 800; line-height: 1.1; }
   .thermo-verdict .big.bad { color: var(--red); }
@@ -203,9 +216,13 @@
       <div id="thermo-big"></div>
       <div class="thermo-verdict" id="thermo-verdict"></div>
     </div>
-    <div class="thermo-row-h" id="thermo-row-h">Recent readings</div>
-    <div class="thermo-row" id="thermo-row"></div>
-    <div class="legend"><span>The dashed line on each thermometer is the legal minimum at that time. Red means too cold.</span></div>
+    <button type="button" class="thermo-hint" id="thermo-hint" aria-expanded="false" aria-controls="thermo-details">Tap the thermometer to see the legal minimum</button>
+    <div id="thermo-details" hidden>
+      <p class="thermo-law" id="thermo-law"></p>
+      <div class="thermo-row-h" id="thermo-row-h">Recent readings <span>(tap one to show it)</span></div>
+      <div class="thermo-row" id="thermo-row"></div>
+      <div class="legend"><span>The dashed line on each thermometer is the legal minimum at that time. Red means too cold.</span></div>
+    </div>
   </section>
 
   <section class="card" aria-labelledby="list-h">
@@ -950,33 +967,70 @@
     </svg>`;
   }
 
+  // The big thermometer is 3D (three.js) when WebGL works; otherwise the SVG one.
+  let t3d = null, t3dTried = false, thermoSel = null, thermoOpen = false;
+  function toggleThermo(force) {
+    thermoOpen = force == null ? !thermoOpen : force;
+    $("thermo-details").hidden = !thermoOpen;
+    $("thermo-big").classList.toggle("open", thermoOpen);
+    $("thermo-hint").setAttribute("aria-expanded", thermoOpen);
+    $("thermo-hint").textContent = thermoOpen ? "Hide details" : "Tap the thermometer to see the legal minimum";
+    if (thermoOpen) { const sel = document.querySelector(".thermo-mini.sel"); if (sel) sel.scrollIntoView({ block: "nearest", inline: "nearest" }); }
+  }
+  $("thermo-hint").addEventListener("click", () => toggleThermo());
+  $("thermo-big").addEventListener("click", (e) => { if (!t3d) toggleThermo(); });
+  $("thermo-row").addEventListener("click", (e) => {
+    const b = e.target.closest(".thermo-mini"); if (!b) return;
+    thermoSel = b.dataset.id; drawChart();
+  });
   function drawChart() {
     $("chart-card").hidden = readings.length === 0;
-    if (!readings.length) return;
+    if (!readings.length) { thermoSel = null; return; }
     thermoN = 0;
-    const latest = [...readings].sort((a, b) => new Date(b.when) - new Date(a.when))[0];
-    const c = checkHeat(latest), min = legalMin(latest);
-    $("thermo-big").innerHTML = thermoSvg(latest, 150, true);
-    const diff = min == null ? null : Math.round((toU(min) - toU(latest.inside)) * 10) / 10;
-    let headline, line;
-    if (c.status === "bad") {
-      headline = `${deg(latest.inside)}`;
-      line = `<b>${diff}°${unit} too cold.</b> The law requires at least ${deg(min)} at this time.`;
-    } else if (c.status === "ok") {
-      headline = `${deg(latest.inside)}`;
-      line = min != null ? `<b>Warm enough.</b> The legal minimum at this time is ${deg(min)}.` : `<b>No minimum applies</b> at this time (${esc(c.reason.toLowerCase())}).`;
-    } else {
-      headline = `${deg(latest.inside)}`;
-      line = esc(c.reason) + ".";
+    const sorted = [...readings].sort((a, b) => new Date(b.when) - new Date(a.when));
+    const shown = sorted.find((r) => r.id === thermoSel) || sorted[0];
+    const isLatest = shown === sorted[0];
+    const c = checkHeat(shown), min = legalMin(shown);
+    const big = $("thermo-big");
+    if (!t3dTried) {
+      t3dTried = true;
+      const probe = document.createElement("canvas");
+      if (probe.getContext("webgl2") || probe.getContext("webgl")) {
+        big.innerHTML = thermoSvg(shown, 150, true);
+        import("./thermo3d.js").then((m) => {
+          big.innerHTML = ""; big.classList.remove("svg");
+          t3d = m.mount(big, { onTap: () => toggleThermo() });
+          big.classList.toggle("open", thermoOpen);
+          drawChart();
+        }).catch(() => {});
+      }
     }
-    $("thermo-verdict").innerHTML = `<div class="big ${c.status}">${headline}</div><p>${line}</p><div class="when">Latest reading · ${fmt(latest.when)}</div>`;
+    if (t3d) {
+      t3d.set({ insideF: shown.inside, minF: min, status: c.status,
+        minText: min == null ? "" : "legal min<br>" + esc(deg(min)),
+        ariaLabel: `3D thermometer showing ${deg(shown.inside)}${min != null ? ", legal minimum " + deg(min) : ""}. Press to show details.` });
+    } else {
+      big.classList.add("svg");
+      big.innerHTML = thermoSvg(shown, 150, true);
+    }
+    const diff = min == null ? null : Math.round((toU(min) - toU(shown.inside)) * 10) / 10;
+    let law;
+    if (c.status === "bad") law = `<b>${diff}°${unit} too cold.</b> The legal minimum at this time is ${deg(min)}.`;
+    else if (c.status === "ok") law = min != null ? `<b>Warm enough.</b> The legal minimum at this time is ${deg(min)}.` : `<b>No minimum applies</b> at this time (${esc(c.reason.toLowerCase())}).`;
+    else law = esc(c.reason) + ".";
+    const inSrc = shown.photo ? "From your photo" : "Typed in";
+    const out = shown.outside == null ? `<div class="out"><div class="src">Outside</div><b>Not recorded</b></div>`
+      : `<div class="out"><div class="src">Outside</div><b>${deg(shown.outside)}</b><div class="src">${esc(shown.outsideSource ? (shown.outsideSource === "Entered by tenant" ? "Typed in" : "From " + shown.outsideSource) : "")}</div></div>`;
+    $("thermo-verdict").innerHTML = `<div class="src">Inside${isLatest ? " · latest" : ""}</div><div class="big ${c.status}">${deg(shown.inside)}</div>
+      <div class="src">${inSrc} · ${fmt(shown.when)}</div>${out}`;
+    $("thermo-law").innerHTML = law;
     const recent = [...readings].sort((a, b) => new Date(a.when) - new Date(b.when)).slice(-14);
     $("thermo-row-h").hidden = recent.length < 2;
     $("thermo-row").innerHTML = recent.length < 2 ? "" : recent.map((r) => {
       const d = new Date(r.when);
-      return `<div class="thermo-mini">${thermoSvg(r, 44)}<b class="${checkHeat(r).status === "bad" ? "bad" : ""}">${esc(toU(r.inside))}°</b>${d.toLocaleDateString("en-US", { month: "numeric", day: "numeric" })}<br>${d.toLocaleTimeString("en-US", { hour: "numeric" })}</div>`;
+      return `<button type="button" class="thermo-mini${r === shown ? " sel" : ""}" data-id="${esc(r.id)}" aria-label="Show reading from ${esc(fmt(r.when))}">${thermoSvg(r, 44)}<b class="${checkHeat(r).status === "bad" ? "bad" : ""}">${esc(deg(r.inside))}</b>${d.toLocaleDateString("en-US", { month: "numeric", day: "numeric" })}<br>${d.toLocaleTimeString("en-US", { hour: "numeric" })}</button>`;
     }).join("");
-    const row = $("thermo-row"); row.scrollLeft = row.scrollWidth;
+    if (isLatest) { const row = $("thermo-row"); row.scrollLeft = row.scrollWidth; }
   }
 
   // ---------- Complaint writer ----------

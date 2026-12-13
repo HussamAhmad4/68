@@ -14,7 +14,7 @@ New York City logged about 250,000 heat complaints between July 2024 and June 20
 - **Prints a dated, signable log** with photos and the time each reading was logged, ready for 311, HPD, or housing court.
 - **Tracks what happened next.** Mark each problem as told to the landlord, reported to 311, inspected, or fixed, at any time.
 - **Writes the complaint for you.** It drafts a 311 message or a letter to your landlord from your readings.
-- **Shows it at a glance.** A 3D-style thermometer shows your latest reading against the legal minimum, with a row of mini thermometers for recent readings: red means too cold.
+- **Shows it at a glance.** An interactive 3D thermometer (built with [three.js](https://threejs.org)) shows your latest inside temperature next to the outside temperature and where each came from. Spin it with a finger; tap it to see the legal minimum ring and a row of recent readings. Red means too cold.
 - **°F or °C.** Shows Fahrenheit by default, with a one-tap switch to Celsius. Every temperature is labeled with its unit.
 - **Private by design.** Readings and photos stay on your device and nothing is uploaded. You can back up to a file and restore it.
 - **Installs like an app** and works offline.
