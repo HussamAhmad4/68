@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' https://api.weather.gov https://api.open-meteo.com data: blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#b42318">
 <title>Heat Receipts</title>
@@ -406,6 +408,21 @@
   const SHARE = location.hash.startsWith("#share=") ? location.hash.slice(7) : null;
   const readOnly = !!SHARE;
   if (readOnly) readings = [];
+  // Readings from a share link or backup file come from outside this device: keep only clean, expected values.
+  function cleanReading(r) {
+    if (!r || typeof r !== "object") return null;
+    const num = (v) => (typeof v === "number" && Number.isFinite(v) && Math.abs(v) < 1000) ? v : null;
+    const str = (v, n) => typeof v === "string" ? v.slice(0, n) : "";
+    const inside = num(r.inside), when = new Date(r.when);
+    if (inside == null || Number.isNaN(when.getTime())) return null;
+    const id = /^[A-Za-z0-9_-]{1,40}$/.test(r.id) ? r.id : Math.random().toString(36).slice(2, 12);
+    const out = { id, when: when.toISOString(), inside, outside: num(r.outside), outsideSource: str(r.outsideSource, 80),
+      room: str(r.room, 40) || "Room", hotwater: ["", "ok", "no"].includes(r.hotwater) ? r.hotwater : "", note: str(r.note, 500),
+      followup: ["", "landlord", "311", "inspected", "fixed"].includes(r.followup) ? r.followup : "",
+      timeSource: r.timeSource === "photo" ? "photo" : "", photo: r.photo === true };
+    for (const k of ["created", "edited", "followupAt"]) if (r[k] && !Number.isNaN(new Date(r[k]).getTime())) out[k] = new Date(r[k]).toISOString();
+    return out;
+  }
   function save() { if (readOnly) return; localStorage.setItem(KEY, JSON.stringify(readings)); }
 
   // ---------- Photo storage (IndexedDB: photos are too big for localStorage) ----------
@@ -1191,13 +1208,15 @@
       if (data.app !== "nyc-heat-log" || !Array.isArray(data.readings)) throw new Error("not a backup");
       const have = new Set(readings.map((r) => r.id));
       let added = 0;
-      for (const r of data.readings) {
-        if (have.has(r.id) || typeof r.inside !== "number" || !r.when) continue;
+      for (const raw of data.readings) {
+        const r = cleanReading(raw);
+        if (!r || have.has(r.id)) continue;
+        if (r.photo && !(data.photos && typeof data.photos[r.id] === "string" && data.photos[r.id].startsWith("data:image/"))) r.photo = false;
         readings.push(r); added++;
         if (r.photo && data.photos && data.photos[r.id]) await putPhoto(r.id, data.photos[r.id]).catch(() => { r.photo = false; });
       }
       if (data.profile) for (const k of ["name", "addr", "landlord"]) {
-        if (!profile[k] && data.profile[k]) { profile[k] = data.profile[k]; $("p-" + k).value = profile[k]; }
+        if (!profile[k] && typeof data.profile[k] === "string" && data.profile[k]) { profile[k] = data.profile[k]; $("p-" + k).value = profile[k]; }
       }
       localStorage.setItem(PKEY, JSON.stringify(profile));
       readings.sort((a, b) => new Date(b.when) - new Date(a.when));
@@ -1336,9 +1355,9 @@
   window.addEventListener("hashchange", () => { if (location.hash.startsWith("#share=") !== readOnly) location.reload(); });
   if (readOnly) {
     decodeShare(SHARE).then((data) => {
-      readings = data.r || [];
+      readings = (Array.isArray(data.r) ? data.r : []).map((r) => { const c = cleanReading(r); if (c) c.photo = false; return c; }).filter(Boolean).slice(0, 2000);
       for (const k of Object.keys(profile)) delete profile[k];
-      Object.assign(profile, data.p || {}); // shown only; never saved
+      for (const k of ["name", "addr", "landlord"]) if (data.p && typeof data.p[k] === "string") profile[k] = data.p[k].slice(0, 120); // shown only; never saved
       $("ll-addr").textContent = profile.addr || "this apartment";
       $("ll-meta").textContent = [profile.name && "From " + profile.name, profile.landlord && "To " + profile.landlord, "Shared " + fmt(data.at)].filter(Boolean).join(" · ");
       document.title = "Heat log" + (profile.addr ? " · " + profile.addr : "") + " · Heat Receipts";
