@@ -151,7 +151,7 @@
         <div>
           <label for="outside">Outside temp (<span class="u">°F</span>)</label>
           <input id="outside" type="number" inputmode="decimal" step="0.1" placeholder="auto">
-          <div class="hint">Filled in automatically. You can type your own.</div>
+          <div class="hint" id="outside-src">Filled in automatically from official weather data. You can type your own.</div>
         </div>
       </div>
       <div class="full">
@@ -259,7 +259,7 @@
 
   <footer>
     Your readings are saved only in this browser on this device. Nothing is uploaded.<br>
-    Outside temperatures come from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. This tool is not legal advice.
+    Outside temperatures come from the <a href="https://www.weather.gov/" target="_blank" rel="noopener">National Weather Service</a>, or <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> estimates for older dates. This tool is not legal advice.
     <div><button class="link" id="wipe">Delete all readings</button></div>
   </footer>
 </main>
@@ -520,8 +520,50 @@
     return coords;
   }
 
-  async function fetchOutside(date) {
-    const c = await getCoords();
+  // Official National Weather Service stations around NYC.
+  const NWS_STATIONS = [
+    { id: "KNYC", name: "Central Park", lat: 40.7833, lon: -73.9667 },
+    { id: "KLGA", name: "LaGuardia Airport", lat: 40.7769, lon: -73.8740 },
+    { id: "KJFK", name: "JFK Airport", lat: 40.6398, lon: -73.7789 },
+    { id: "KEWR", name: "Newark Airport", lat: 40.6925, lon: -74.1687 },
+  ];
+  const distKm = (a, b) => {
+    const k = Math.PI / 180, x = (b.lon - a.lon) * k * Math.cos(((a.lat + b.lat) / 2) * k), y = (b.lat - a.lat) * k;
+    return Math.sqrt(x * x + y * y) * 6371;
+  };
+  const cToF = (c) => Math.round((c * 9 / 5 + 32) * 10) / 10;
+  const shortTime = (d) => new Date(d).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+
+  // Measured temperature from the nearest NWS station, closest in time (within 75 minutes).
+  async function fetchNws(date, c) {
+    const stations = [...NWS_STATIONS].sort((a, b) => distKm(c, a) - distKm(c, b));
+    const start = new Date(date.getTime() - 90 * 60000).toISOString();
+    const end = new Date(date.getTime() + 90 * 60000).toISOString();
+    for (const st of stations) {
+      try {
+        const res = await fetch(`https://api.weather.gov/stations/${st.id}/observations?start=${start}&end=${end}`,
+          { headers: { Accept: "application/geo+json" } });
+        if (!res.ok) continue;
+        const obs = (await res.json()).features
+          .map((f) => f.properties)
+          .filter((o) => o.temperature && o.temperature.value != null && o.temperature.qualityControl !== "X");
+        if (!obs.length) continue;
+        // Prefer the closest reading; break near-ties toward readings with tenths of a degree (more precise).
+        obs.sort((a, b) => {
+          const da = Math.abs(new Date(a.timestamp) - date), db = Math.abs(new Date(b.timestamp) - date);
+          const pa = Number.isInteger(a.temperature.value) ? 10 * 60000 : 0, pb = Number.isInteger(b.temperature.value) ? 10 * 60000 : 0;
+          return (da + pa) - (db + pb);
+        });
+        const o = obs[0];
+        if (Math.abs(new Date(o.timestamp) - date) > 75 * 60000) continue;
+        return { t: cToF(o.temperature.value), source: `NWS ${st.name}, ${shortTime(o.timestamp)}` };
+      } catch { /* try the next station */ }
+    }
+    return null;
+  }
+
+  // Modeled estimate (used when official readings aren't available, e.g. more than ~7 days ago).
+  async function fetchOpenMeteo(date, c) {
     const url = "https://api.open-meteo.com/v1/forecast"
       + `?latitude=${c.lat.toFixed(3)}&longitude=${c.lon.toFixed(3)}`
       + "&hourly=temperature_2m&temperature_unit=fahrenheit"
@@ -531,7 +573,18 @@
     const data = await res.json();
     const i = data.hourly.time.indexOf(localHourKey(date));
     if (i === -1) throw new Error("time out of range");
-    return Math.round(data.hourly.temperature_2m[i] * 10) / 10;
+    return { t: Math.round(data.hourly.temperature_2m[i] * 10) / 10, source: "Open-Meteo estimate" };
+  }
+
+  // Returns { t (°F), source }.
+  async function fetchOutside(date) {
+    const c = await getCoords();
+    const ageDays = (Date.now() - date.getTime()) / 864e5;
+    if (ageDays < 6.9 && ageDays > -0.05) {
+      const nws = await fetchNws(date, c);
+      if (nws) return nws;
+    }
+    return fetchOpenMeteo(date, c);
   }
 
   // ---------- Form ----------
@@ -597,18 +650,24 @@
   $("when").addEventListener("input", () => { if (timeSource !== "typed") timeSource = "edited"; });
 
   let outsideTouched = false;
-  $("outside").addEventListener("input", () => { outsideTouched = true; });
+  $("outside").addEventListener("input", () => { outsideTouched = true; outsideSource = "Entered by tenant"; $("outside-src").textContent = "Entered by you."; });
 
+  let outsideSource = "";
   async function prefillOutside() {
     if (outsideTouched) return;
     const when = $("when").value;
     if (!when) return;
     $("outside").placeholder = "loading…";
+    $("outside-src").textContent = "Looking up the outside temperature…";
     try {
-      const t = await fetchOutside(new Date(when));
-      if (!outsideTouched) $("outside").value = toU(t);
+      const w = await fetchOutside(new Date(when));
+      if (!outsideTouched && $("when").value === when) {
+        $("outside").value = toU(w.t); outsideSource = w.source;
+        $("outside-src").textContent = "From " + w.source + ". You can type your own.";
+      }
     } catch {
       $("outside").placeholder = "type it in";
+      $("outside-src").textContent = "Couldn't look it up. Type the outside temperature if you know it.";
     }
   }
   $("when").addEventListener("change", () => { outsideTouched = false; $("outside").value = ""; prefillOutside(); });
@@ -621,7 +680,7 @@
     $("form").classList.remove("editing");
     $("save-btn").textContent = "Save reading";
     $("inside").value = ""; $("note").value = ""; $("hotwater").value = ""; $("room").selectedIndex = 0;
-    $("when").value = nowLocalInput(); outsideTouched = false; $("outside").value = "";
+    $("when").value = nowLocalInput(); outsideTouched = false; $("outside").value = ""; outsideSource = "";
     clearPhotoInput();
     prefillOutside();
   }
@@ -635,6 +694,7 @@
     $("room").value = r.room;
     $("when").value = toLocalInput(new Date(r.when));
     $("outside").value = r.outside == null ? "" : toU(r.outside); outsideTouched = true;
+    outsideSource = r.outsideSource || ""; $("outside-src").textContent = r.outsideSource ? "From " + r.outsideSource + "." : "";
     $("hotwater").value = r.hotwater || "";
     $("note").value = r.note || "";
     timeSource = r.timeSource || "typed";
@@ -656,15 +716,17 @@
     const inside = fromU(insideRaw);
     let outside = $("outside").value === "" ? null : fromU(parseFloat($("outside").value));
     const when = new Date($("when").value);
+    let outSrc = outside == null ? "" : outsideSource;
     if (outside == null) {
       setStatus("Getting outside temperature…");
-      try { outside = await fetchOutside(when); } catch { outside = null; }
+      try { const w = await fetchOutside(when); outside = w.t; outSrc = w.source; } catch { outside = null; }
     }
     const old = editingId ? readings.find((x) => x.id === editingId) : null;
+    if (old && outSrc === "" && outside != null) outSrc = old.outsideSource || "";
     const r = {
       id: old ? old.id : Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
       when: when.toISOString(),
-      inside, outside,
+      inside, outside, outsideSource: outSrc,
       room: $("room").value,
       hotwater: $("hotwater").value,
       note: $("note").value.trim(),
@@ -714,7 +776,7 @@
           <div class="meta">
             <div class="when">${fmt(r.when)}</div>
             ${r.timeSource === "photo" ? '<div class="sub">Time from photo</div>' : ""}
-            <div class="sub">${esc(r.room)} · Outside ${r.outside == null ? "unknown" : esc(deg(r.outside))}</div>
+            <div class="sub">${esc(r.room)} · Outside ${r.outside == null ? "unknown" : esc(deg(r.outside)) + (r.outsideSource ? ` <span title="${esc(r.outsideSource)}">(${esc(r.outsideSource.replace(/, .*$/, ""))})</span>` : "")}</div>
             ${r.note ? `<div class="sub">${esc(r.note)}</div>` : ""}
             <span class="badge ${c.status}" title="${esc(c.reason)}">${label}</span> ${water}
             ${c.status === "bad" || r.hotwater === "no" ? `<div><select class="follow ${r.followup ? "set" : ""}" data-follow="${r.id}" aria-label="What happened next">
@@ -801,12 +863,12 @@
         <tbody>${rows.map((r) => {
           const c = checkHeat(r);
           return `<tr class="${c.status}"><td>${fmt(r.when)}${r.timeSource === "photo" ? "<br><small>(time from photo)</small>" : ""}${r.created && Math.abs(new Date(r.created) - new Date(r.when)) > 10 * 60000 ? `<br><small>(logged ${fmt(r.created)})</small>` : ""}${r.edited ? "<br><small>(edited)</small>" : ""}</td><td>${esc(r.room)}</td><td>${esc(toU(r.inside))}</td>
-            <td>${r.outside == null ? "" : esc(toU(r.outside))}</td><td>${esc(c.reason)}</td>
+            <td>${r.outside == null ? "" : esc(toU(r.outside)) + (r.outsideSource ? `<br><small>${esc(r.outsideSource)}</small>` : "")}</td><td>${esc(c.reason)}</td>
             <td>${r.hotwater === "no" ? "No hot water" : r.hotwater === "ok" ? "OK" : ""}</td><td>${r.followup ? esc(followText(r.followup)) + `<br><small>${fmt(r.followupAt)}</small>` : ""}</td><td>${esc(r.note || "")}</td>
             ${hasPhotos ? `<td>${photos[r.id] ? `<img src="${photos[r.id]}" alt="">` : ""}</td>` : ""}</tr>`;
         }).join("")}</tbody>
       </table>
-      <p class="foot">NYC rules (Oct 1 to May 31): 6 AM to 10 PM, at least 68°F${unit === "C" ? " (20°C)" : ""} inside when it is below 55°F${unit === "C" ? " (12.8°C)" : ""} outside; 10 PM to 6 AM, at least 62°F${unit === "C" ? " (16.7°C)" : ""} inside. Hot water at least 120°F${unit === "C" ? " (48.9°C)" : ""} year-round. Outside temperatures from Open-Meteo hourly weather data unless entered by hand. Printed ${fmt(new Date().toISOString())}.</p>
+      <p class="foot">NYC rules (Oct 1 to May 31): 6 AM to 10 PM, at least 68°F${unit === "C" ? " (20°C)" : ""} inside when it is below 55°F${unit === "C" ? " (12.8°C)" : ""} outside; 10 PM to 6 AM, at least 62°F${unit === "C" ? " (16.7°C)" : ""} inside. Hot water at least 120°F${unit === "C" ? " (48.9°C)" : ""} year-round. Outside temperatures are official National Weather Service station observations where noted; otherwise Open-Meteo modeled estimates or entered by the tenant, as labeled. Printed ${fmt(new Date().toISOString())}.</p>
       <p class="sign">I certify these readings are accurate to the best of my knowledge.<br><br>Signature: ________________________________ Date: ______________</p>`;
     await Promise.all([...$("printable").querySelectorAll("img")].map((i) => i.decode().catch(() => {})));
     window.print();
@@ -815,9 +877,9 @@
   // ---------- CSV ----------
   $("csv").addEventListener("click", () => {
     const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const head = ["Date and time", "Room", `Inside ${unit}`, `Outside ${unit}`, "Heat check", "Hot water", "Follow-up", "Note"];
+    const head = ["Date and time", "Room", `Inside ${unit}`, `Outside ${unit}`, "Outside source", "Heat check", "Hot water", "Follow-up", "Note"];
     const lines = [...readings].sort((a, b) => new Date(a.when) - new Date(b.when)).map((r) =>
-      [fmt(r.when), r.room, toU(r.inside), toU(r.outside) ?? "", checkHeat(r).reason,
+      [fmt(r.when), r.room, toU(r.inside), toU(r.outside) ?? "", r.outsideSource || "", checkHeat(r).reason,
        r.hotwater === "no" ? "No hot water" : r.hotwater === "ok" ? "OK" : "", followText(r.followup), r.note].map(q).join(","));
     const blob = new Blob([[head.map(q).join(","), ...lines].join("\n")], { type: "text/csv" });
     const a = document.createElement("a");
@@ -960,7 +1022,7 @@
     if (!missing.length || !navigator.onLine) return;
     let changed = false;
     for (const r of missing) {
-      try { r.outside = await fetchOutside(new Date(r.when)); changed = true; } catch { break; }
+      try { const w = await fetchOutside(new Date(r.when)); r.outside = w.t; r.outsideSource = w.source; changed = true; } catch { break; }
     }
     if (changed) { save(); render(); }
   }

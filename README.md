@@ -7,7 +7,7 @@ New York City logged about 250,000 heat complaints between July 2024 and June 20
 ## What it does
 
 - **Log a reading in seconds.** Snap a photo of the thermometer and the app reads the temperature and takes the date and time from the photo. You can also just type it. Text reading runs on your phone with [Tesseract.js](https://github.com/naptha/tesseract.js), and when it isn't sure it suggests a number instead of filling it in.
-- **Fills in the outside temperature** for that hour from [Open-Meteo](https://open-meteo.com/) weather data.
+- **Fills in the outside temperature** from official [National Weather Service](https://www.weather.gov/) observations at the nearest NYC station (Central Park, LaGuardia, JFK, or Newark). Readings older than the NWS feed's 7 days fall back to [Open-Meteo](https://open-meteo.com/) estimates. Every value is labeled with its source.
 - **Flags violations of NYC heat law.** From October 1 to May 31, it must be at least 68°F inside from 6 AM to 10 PM when it is below 55°F outside, and at least 62°F inside from 10 PM to 6 AM.
 - **Prints a dated, signable log** with photos and the time each reading was logged, ready for 311, HPD, or housing court.
 - **Tracks what happened next.** Mark each problem as told to the landlord, reported to 311, inspected, or fixed, at any time.
