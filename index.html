@@ -117,7 +117,7 @@
         <img id="preview-img" alt="Thermometer photo">
         <div>
           <div class="sub" id="preview-time"></div>
-          <div class="sub">Type the number you see in the photo below.</div>
+          <div class="sub" id="ocr-note"></div>
           <button type="button" class="link" id="photo-remove">Remove photo</button>
         </div>
       </div>
@@ -384,6 +384,109 @@
       : { status: "ok", reason: "Meets day rule (68°F)" };
   }
 
+
+  // ---------- Read the temperature from the photo (runs on the phone, nothing uploaded) ----------
+  let ocrWorker = null;
+  function loadScript(src) {
+    return new Promise((res, rej) => {
+      if (window.Tesseract) return res();
+      const s = document.createElement("script");
+      s.src = src; s.onload = res; s.onerror = rej;
+      document.head.appendChild(s);
+    });
+  }
+  async function getOcr() {
+    if (ocrWorker) return ocrWorker;
+    await loadScript("ocr/tesseract.min.js");
+    const base = new URL("ocr/", location.href).href;
+    ocrWorker = await Tesseract.createWorker("eng", 1, {
+      workerPath: base + "worker.min.js", corePath: base, langPath: base.replace(/\/$/, ""),
+    });
+    await ocrWorker.setParameters({ tessedit_char_whitelist: "0123456789.°FC", tessedit_pageseg_mode: "11" });
+    return ocrWorker;
+  }
+  // Grayscale, then black and white. "invert" tries the opposite guess about which color the digits are.
+  function prepCanvas(img, invert, side, bw) {
+    const scale = side / Math.max(img.width, img.height);
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+    const ctx = c.getContext("2d");
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    const d = ctx.getImageData(0, 0, c.width, c.height), px = d.data;
+    let lo = 255, hi = 0;
+    const g = new Uint8ClampedArray(px.length / 4);
+    for (let i = 0; i < g.length; i++) {
+      const v = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
+      g[i] = v; if (v < lo) lo = v; if (v > hi) hi = v;
+    }
+    if (!bw) {
+      const span = Math.max(1, hi - lo);
+      for (let i = 0; i < g.length; i++) {
+        let v = ((g[i] - lo) / span) * 255;
+        if (invert) v = 255 - v;
+        px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = v;
+      }
+      ctx.putImageData(d, 0, 0);
+      return c;
+    }
+    // Otsu threshold: turn the image into pure black and white so screen edges and glare drop out.
+    const hist = new Array(256).fill(0);
+    for (let i = 0; i < g.length; i++) hist[g[i] | 0]++;
+    let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i];
+    let sumB = 0, wB = 0, best = 0, thr = 128;
+    for (let i = 0; i < 256; i++) {
+      wB += hist[i]; if (!wB) continue;
+      const wF = g.length - wB; if (!wF) break;
+      sumB += i * hist[i];
+      const mB = sumB / wB, mF = (sum - sumB) / wF, between = wB * wF * (mB - mF) ** 2;
+      if (between > best) { best = between; thr = i; }
+    }
+    // Digits are the minority of pixels: make them black on white.
+    let dark = 0; for (let i = 0; i < g.length; i++) if (g[i] <= thr) dark++;
+    const digitsDark = invert ? dark >= g.length / 2 : dark < g.length / 2;
+    for (let i = 0; i < g.length; i++) {
+      const isDark = g[i] <= thr;
+      const v = (isDark === digitsDark) ? 0 : 255;
+      px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = v;
+    }
+    ctx.putImageData(d, 0, 0);
+    return c;
+  }
+  // Pick the most likely room temperature: a number that looks like °F (or °C), favoring the biggest text.
+  function pickTemp(words) {
+    const cands = [];
+    for (const w of words) {
+      const t = w.text.replace(/\s/g, "");
+      const m = t.match(/(\d{2,3})(?:\.(\d))?/);
+      if (!m) continue;
+      let v = parseFloat(m[1] + (m[2] ? "." + m[2] : ""));
+      const isC = /C/.test(t) && !/F/.test(t);
+      if (isC && v >= 5 && v <= 35) v = Math.round((v * 9 / 5 + 32) * 10) / 10;
+      if (v > 120 && !m[2] && m[1].length === 3) v = v / 10; // "645" usually means 64.5 with a missed dot
+      if (v < 35 || v > 99) continue;
+      const h = w.bbox.y1 - w.bbox.y0;
+      cands.push({ v, conf: w.confidence, score: h * (w.confidence / 100 + 0.2) * (/[°F]/.test(t) ? 1.3 : 1) });
+    }
+    cands.sort((a, b) => b.score - a.score);
+    return cands[0] || null;
+  }
+  async function readTempFromPhoto(dataUrl) {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = dataUrl; });
+    const worker = await getOcr();
+    // Text reading works best when digits are a modest size, so try a few sizes,
+    // plus an inverted copy for screens with light digits on a dark background.
+    let best = null;
+    for (const [side, bw] of [[480, false], [480, true], [320, false], [320, true], [800, false]]) {
+      for (const invert of [false, true]) {
+        const { data } = await worker.recognize(prepCanvas(img, invert, side, bw));
+        const pick = pickTemp(data.words || []);
+        if (pick && (!best || pick.score > best.score)) best = pick;
+        if (best && best.conf >= 80) return best; // confident enough, stop early
+      }
+    }
+    return best;
+  }
+
   // ---------- Outside temperature ----------
   function localHourKey(d) {
     const p = (n) => String(n).padStart(2, "0");
@@ -447,11 +550,33 @@
       $("inside").focus();
     } catch {
       setStatus("Couldn't read that photo. Try again or type the reading.");
+      return;
+    }
+    // Try to read the number off the thermometer.
+    const photoAtStart = pendingPhoto;
+    $("ocr-note").textContent = "Reading the temperature from the photo…";
+    try {
+      const pick = await readTempFromPhoto(pendingPhoto);
+      if (pendingPhoto !== photoAtStart) return; // a different photo was picked meanwhile
+      if (pick && pick.conf >= 60) {
+        if ($("inside").value === "" || insideFromOcr) { $("inside").value = pick.v; insideFromOcr = true; }
+        $("ocr-note").textContent = `Read ${pick.v}°F from the photo. Check it matches before saving.`;
+      } else if (pick) {
+        // Not sure: suggest it, but don't fill it in.
+        $("ocr-note").innerHTML = `Is it <b>${pick.v}°F</b>? <button type="button" class="link" id="ocr-use">Use ${pick.v}</button> or type the number.`;
+        $("ocr-use").onclick = () => { $("inside").value = pick.v; insideFromOcr = true; $("ocr-note").textContent = `Using ${pick.v}°F. Check it matches the photo.`; };
+      } else {
+        $("ocr-note").textContent = "Couldn't read a temperature from the photo. Please type it in.";
+      }
+    } catch {
+      if (pendingPhoto === photoAtStart) $("ocr-note").textContent = "Couldn't read the photo automatically. Please type the number.";
     }
   });
+  let insideFromOcr = false;
+  $("inside").addEventListener("input", () => { insideFromOcr = false; });
 
   function clearPhotoInput() {
-    pendingPhoto = null; timeSource = "typed";
+    pendingPhoto = null; timeSource = "typed"; insideFromOcr = false; $("ocr-note").textContent = "";
     $("photo").value = ""; $("preview").classList.remove("show"); $("preview-img").removeAttribute("src");
   }
   $("photo-remove").addEventListener("click", clearPhotoInput);
@@ -645,7 +770,7 @@
         <thead><tr><th>Date and time</th><th>Room</th><th>Inside °F</th><th>Outside °F</th><th>Heat</th><th>Hot water</th><th>Notes</th>${hasPhotos ? "<th>Photo</th>" : ""}</tr></thead>
         <tbody>${rows.map((r) => {
           const c = checkHeat(r);
-          return `<tr class="${c.status}"><td>${fmt(r.when)}${r.timeSource === "photo" ? "<br><small>(time from photo)</small>" : ""}${r.edited ? "<br><small>(edited)</small>" : ""}</td><td>${esc(r.room)}</td><td>${esc(r.inside)}</td>
+          return `<tr class="${c.status}"><td>${fmt(r.when)}${r.timeSource === "photo" ? "<br><small>(time from photo)</small>" : ""}${r.created && Math.abs(new Date(r.created) - new Date(r.when)) > 10 * 60000 ? `<br><small>(logged ${fmt(r.created)})</small>` : ""}${r.edited ? "<br><small>(edited)</small>" : ""}</td><td>${esc(r.room)}</td><td>${esc(r.inside)}</td>
             <td>${r.outside == null ? "" : esc(r.outside)}</td><td>${esc(c.reason)}</td>
             <td>${r.hotwater === "no" ? "No hot water" : r.hotwater === "ok" ? "OK" : ""}</td><td>${esc(r.note || "")}</td>
             ${hasPhotos ? `<td>${photos[r.id] ? `<img src="${photos[r.id]}" alt="">` : ""}</td>` : ""}</tr>`;
