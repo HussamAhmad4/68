@@ -1,15 +1,28 @@
 {
   "name": "68°",
   "short_name": "68°",
-  "description": "Log apartment temperatures with photos, flag NYC heat-law violations, and print a dated log for 311 or housing court.",
+  "description": "68°: heat and repairs for NYC tenants and landlords.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f6f3ef",
   "theme_color": "#f6f3ef",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
