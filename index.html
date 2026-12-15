@@ -1229,7 +1229,7 @@
     const blob = new Blob([[head.map(q).join(","), ...lines].join("\n")], { type: "text/csv" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "heat-receipts.csv";
+    a.download = "68-heat-log.csv";
     a.click();
     URL.revokeObjectURL(a.href);
   });
@@ -1421,7 +1421,7 @@
     const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `heat-receipts-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `68-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
     $("backup-status").textContent = `Backup saved with ${readings.length} readings.`;
