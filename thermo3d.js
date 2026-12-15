@@ -1,4 +1,4 @@
-// Interactive 3D thermometer for 68.
+// Interactive 3D thermometer for 68°.
 // Drag to spin it. Tap it to open the details. The ring marks the legal minimum.
 import * as THREE from "./vendor/three.module.min.js";
 

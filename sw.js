@@ -1,5 +1,5 @@
 // Offline support: keep a copy of the app so it opens without signal.
-const CACHE = "heat-receipts-v16";
+const CACHE = "heat-receipts-v18";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./thermo3d.js", "./vendor/three.module.min.js", "./vendor/supabase.js", "./config.js", "./account.js"];
 
 self.addEventListener("install", (e) => {
