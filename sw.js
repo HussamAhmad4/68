@@ -1,6 +1,6 @@
 // Offline support: keep a copy of the app so it opens without signal.
-const CACHE = "heat-receipts-v18";
-const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./thermo3d.js", "./vendor/three.module.min.js", "./vendor/supabase.js", "./config.js", "./account.js"];
+const CACHE = "68-v20";
+const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./thermo3d.js", "./vendor/three.module.min.js"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
