@@ -102,7 +102,7 @@
           <div><label for="su-addr">Street address</label><input id="su-addr" autocomplete="street-address" maxlength="200" placeholder="123 Main St, Bronx, NY"></div>
           <div><label for="su-unit" id="su-unit-l">Apartment number</label><input id="su-unit" maxlength="40" placeholder="4B"></div>
           <div><label for="su-code">Invite code from your landlord (optional)</label><input id="su-code" maxlength="12" autocapitalize="characters" placeholder="e.g. K7M2QX">
-            <p class="hint">If your landlord uses Heat Receipts, this links your log to your building. You can add it later.</p></div>
+            <p class="hint">If your landlord uses 68, this links your log to your building. You can add it later.</p></div>
         </div>
         <p class="hint ll-note" hidden>After you sign up you can add your buildings and get a code to give your tenants.</p>
         <p class="acct-msg"></p>
@@ -183,7 +183,7 @@
          <label class="check-row"><input type="checkbox" id="ta-share" ${p.share_with_landlord ? "checked" : ""}> <span>Let my landlord see my heat log</span></label>
          <p class="hint">Turn this off any time. Your log stays saved in your account either way.</p>
          <button type="button" class="linkish" id="ta-leave">Unlink from this building</button>`
-      : `<p class="hint">Not linked to a landlord yet. If your landlord uses Heat Receipts, ask them for their building's invite code.</p>
+      : `<p class="hint">Not linked to a landlord yet. If your landlord uses 68, ask them for their building's invite code.</p>
          <form class="acct-form" id="f-join" style="grid-template-columns:1fr auto;align-items:end">
            <div><label for="tj-code">Invite code</label><input id="tj-code" maxlength="12" autocapitalize="characters" required placeholder="K7M2QX"></div>
            <button type="submit" class="ghost" style="min-height:46px">Link</button>
@@ -351,7 +351,7 @@
     const problems = ll.readings.filter((x) => isProblem(x) && new Date(x.data.when) >= since);
     const shared = ll.tenants.filter((t) => t.share_with_landlord).length;
     d.innerHTML = `
-      <header><div class="head-row"><h1><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg></span><span>Heat <em>Receipts</em></span></h1>
+      <header><div class="head-row"><h1><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg></span><span><em>68</em></span></h1>
         <div class="head-tools"><button type="button" class="acct-btn in" id="dash-acct" aria-label="Your account">${esc((profile.full_name || "?").trim().charAt(0).toUpperCase() || "?")}</button></div></div>
         <p>Landlord dashboard${profile.full_name ? " · " + esc(profile.full_name) : ""}</p></header>
       ${dashErr ? `<p class="acct-msg err">${esc(dashErr)}</p>` : ""}
@@ -411,7 +411,7 @@
   }
   async function shareCode(code, name) {
     const url = location.origin + location.pathname;
-    const text = `Report heat and repair problems for ${name} on Heat Receipts: ${url}\nSign up as a tenant and enter invite code ${code}.`;
+    const text = `Report heat and repair problems for ${name} on 68: ${url}\nSign up as a tenant and enter invite code ${code}.`;
     if (navigator.share) { try { await navigator.share({ text }); return; } catch { /* closed */ } }
     try { await navigator.clipboard.writeText(text); toast("Copied. Paste it in a text or email to your tenants."); } catch { toast("Invite code: " + code); }
   }

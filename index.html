@@ -6,13 +6,13 @@
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f6f3ef">
-<title>Heat Receipts</title>
+<title>68</title>
 <meta name="description" content="Free heat log for NYC renters. Log apartment temperatures with photos, see heat-law violations, and print a dated log for 311 or housing court.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Heat Receipts">
+<meta name="apple-mobile-web-app-title" content="68">
 <style>
   :root {
     --bg: #f7f6f3; --card: #fff; --ink: #1d1d1f; --muted: #6b6b70;
@@ -336,7 +336,7 @@
 <body>
 <main id="app">
   <header>
-    <div class="head-row"><h1><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg></span><span>Heat <em>Receipts</em></span></h1>
+    <div class="head-row"><h1><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg></span><span><em>68</em></span></h1>
     <div class="head-tools"><button type="button" class="acct-btn" id="acct-btn" hidden>Sign in</button>
     <div class="unit-toggle" role="group" aria-label="Temperature unit">
       <button type="button" data-unit="F">°F</button><button type="button" data-unit="C">°C</button>
@@ -509,7 +509,7 @@
 
   <section class="card tenant-only install" id="install-card">
     <h2>Add to your home screen</h2>
-    <p class="hint" style="margin-top:-6px" id="install-text">Install Heat Receipts like an app. It opens instantly and works without signal.</p>
+    <p class="hint" style="margin-top:-6px" id="install-text">Install 68 like an app. It opens instantly and works without signal.</p>
     <button type="button" class="secondary" id="install-btn" hidden>Install app</button>
   </section>
 
@@ -1451,7 +1451,7 @@
       save(); render();
       $("backup-status").textContent = `Restored ${added} reading${added === 1 ? "" : "s"}. ${data.readings.length - added} were already here.`;
     } catch {
-      $("backup-status").textContent = "That file isn't a Heat Receipts backup.";
+      $("backup-status").textContent = "That file isn't a 68 backup.";
     }
     $("restore").value = "";
   });
@@ -1588,7 +1588,7 @@
       for (const k of ["name", "addr", "landlord"]) if (data.p && typeof data.p[k] === "string") profile[k] = data.p[k].slice(0, 120); // shown only; never saved
       $("ll-addr").textContent = profile.addr || "this apartment";
       $("ll-meta").textContent = [profile.name && "From " + profile.name, profile.landlord && "To " + profile.landlord, "Shared " + fmt(data.at)].filter(Boolean).join(" · ");
-      document.title = "Heat log" + (profile.addr ? " · " + profile.addr : "") + " · Heat Receipts";
+      document.title = "Heat log" + (profile.addr ? " · " + profile.addr : "") + " · 68";
       render(); updateReply();
     }).catch(() => { $("ll-addr").textContent = "(this link is broken or incomplete)"; render(); });
   } else {

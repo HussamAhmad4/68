@@ -1,6 +1,6 @@
 {
-  "name": "Heat Receipts",
-  "short_name": "Heat Receipts",
+  "name": "68",
+  "short_name": "68",
   "description": "Log apartment temperatures with photos, flag NYC heat-law violations, and print a dated log for 311 or housing court.",
   "start_url": "./",
   "scope": "./",

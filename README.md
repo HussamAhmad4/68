@@ -1,4 +1,6 @@
-# Heat Receipts
+# 68
+
+Named for 68°F, the lowest temperature an NYC landlord can let an apartment drop to during the day in heat season when it is below 55°F outside. (Formerly Heat Receipts.)
 
 Free, private proof that your NYC apartment is too cold.
 
