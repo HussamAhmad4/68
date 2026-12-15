@@ -31,6 +31,24 @@ New York City logged about 250,000 heat complaints between July 2024 and June 20
 - **Private by design.** Readings and photos stay on your device and nothing is uploaded, unless you choose to share a link. You can back up to a file and restore it.
 - **Installs like an app** and works offline.
 
+## Accounts (tenants and landlords)
+
+With accounts turned on, tenants and landlords can sign up:
+
+- **Tenants** say whether they live in an apartment building or a private home, add their address and apartment or room number, and can link to their landlord with an invite code. Their heat log is saved to their account (with the server's time stamped on each entry) and syncs across phones. They choose whether their landlord can see it.
+- **Landlords** add buildings or homes, get a short invite code for each to give their tenants, and see a dashboard of tenants and the problems they report.
+
+<img src="docs/landlord-dashboard.png" width="300" alt="Landlord dashboard with a reported problem"> <img src="docs/tenant-signup.png" width="300" alt="Tenant sign up">
+
+Accounts use [Supabase](https://supabase.com) (free plan). To turn them on:
+
+1. Create a Supabase project.
+2. In its SQL Editor, paste and run [`supabase/setup.sql`](supabase/setup.sql). It makes the tables and the privacy rules (each tenant sees only their own log; each landlord sees only their own buildings and the tenants who linked and chose to share).
+3. In Authentication → URL Configuration, set the Site URL to where the app is hosted.
+4. Put the project URL and the anon public key in [`config.js`](config.js). Never put the service_role key there.
+
+Without step 4 the app works as before, saved only on the phone.
+
 ## Run it
 
 It's a static site with no build step. Open `index.html` in a browser, or serve the folder:
