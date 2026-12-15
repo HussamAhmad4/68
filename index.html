@@ -35,6 +35,27 @@
   .min { margin: 8px 0 0; font-size: 1.05rem; color: var(--muted); text-align: center; }
   .min b { color: var(--ink); }
   .fallback { font-size: 5rem; font-weight: 850; letter-spacing: -0.05em; background: var(--heat); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hidden { display: none !important; }
+  .reg { margin-top: 24px; }
+  .reg h2 { font-size: 1.7rem; letter-spacing: -0.03em; margin: 0 0 6px; }
+  .reg .sub { color: var(--muted); margin: 0 0 20px; }
+  .reg h3 { font-size: 1.05rem; margin: 26px 0 12px; }
+  .choices { display: grid; gap: 12px; }
+  .choices.two { grid-template-columns: 1fr 1fr; }
+  .choice { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; padding: 16px; border-radius: 18px; text-align: left;
+    background: var(--card); border: 2px solid transparent; box-shadow: 0 1px 2px rgba(40,20,0,.04), 0 10px 30px -12px rgba(60,30,10,.14);
+    font: inherit; color: var(--ink); cursor: pointer; min-height: 56px; transition: border-color .15s, background .15s; }
+  .choice .ico { font-size: 1.6rem; line-height: 1; }
+  .choice b { font-size: 1.05rem; }
+  .choice span.d { font-size: .85rem; color: var(--muted); }
+  .choice.row { flex-direction: row; align-items: center; gap: 12px; padding: 14px 16px; }
+  .choice[aria-checked="true"] { border-color: #f0442c; background: #fff6f2; }
+  .choice:focus-visible { outline: 3px solid rgba(240,68,44,.35); outline-offset: 2px; }
+  .go { margin-top: 26px; width: 100%; min-height: 54px; border: 0; border-radius: 16px; font: inherit; font-weight: 750; font-size: 1.1rem; color: #fff;
+    background: var(--heat); box-shadow: 0 8px 20px -8px rgba(225,45,45,.65), inset 0 1px 0 rgba(255,255,255,.25); cursor: pointer; }
+  .go:disabled { opacity: .4; box-shadow: none; cursor: default; }
+  .who { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 18px; padding: 10px 14px; border-radius: 14px; background: rgba(20,18,23,.05); font-size: .95rem; }
+  .who button { background: none; border: 0; font: inherit; font-weight: 650; color: #c7361f; text-decoration: underline; cursor: pointer; padding: 6px 0; }
 </style>
 </head>
 <body>
@@ -42,28 +63,113 @@
   <header>
     <h1><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg></span><span><em>68°</em></span></h1>
   </header>
+
+  <section class="reg" id="register" aria-labelledby="reg-h">
+    <h2 id="reg-h">Register</h2>
+    <p class="sub">Tell us who you are so 68° shows you the right things.</p>
+
+    <h3 id="role-h">I am a</h3>
+    <div class="choices two" role="radiogroup" aria-labelledby="role-h" id="roles">
+      <button type="button" class="choice" role="radio" aria-checked="false" data-role="tenant"><span class="ico" aria-hidden="true">🔑</span><b>Tenant</b><span class="d">I rent my home</span></button>
+      <button type="button" class="choice" role="radio" aria-checked="false" data-role="landlord"><span class="ico" aria-hidden="true">🏢</span><b>Landlord</b><span class="d">I own or manage a property</span></button>
+    </div>
+
+    <div id="home-step" class="hidden">
+      <h3 id="home-h">What kind of place do you live in?</h3>
+      <div class="choices" role="radiogroup" aria-labelledby="home-h" id="homes">
+        <button type="button" class="choice row" role="radio" aria-checked="false" data-home="apartment"><span class="ico" aria-hidden="true">🏙️</span><b>Apartment building</b></button>
+        <button type="button" class="choice row" role="radio" aria-checked="false" data-home="house"><span class="ico" aria-hidden="true">🏠</span><b>House</b></button>
+        <button type="button" class="choice row" role="radio" aria-checked="false" data-home="basement"><span class="ico" aria-hidden="true">🪜</span><b>Basement apartment</b></button>
+        <button type="button" class="choice row" role="radio" aria-checked="false" data-home="room"><span class="ico" aria-hidden="true">🛏️</span><b>Room in a shared home</b></button>
+        <button type="button" class="choice row" role="radio" aria-checked="false" data-home="other"><span class="ico" aria-hidden="true">📍</span><b>Other</b></button>
+      </div>
+    </div>
+
+    <button type="button" class="go" id="go" disabled>Register</button>
+  </section>
+
+  <section id="home" class="hidden">
+    <div class="who"><span id="who"></span><button type="button" id="change">Change</button></div>
   <div class="stage">
     <div id="thermo"></div>
     <p class="min" id="min"></p>
   </div>
+  </section>
 </main>
 <script type="module">
+  // ---------- Register (saved on this phone for now; real sign up comes later) ----------
+  const REG = "68-registration-v1";
+  const ROLES = { tenant: "Tenant", landlord: "Landlord" };
+  const HOMES = { apartment: "Apartment building", house: "House", basement: "Basement apartment", room: "Room in a shared home", other: "Other" };
+  const $ = (id) => document.getElementById(id);
+  let pick = { role: null, home: null };
+  const saved = (() => { try { return JSON.parse(localStorage.getItem(REG)); } catch { return null; } })();
+
+  function choose(groupId, attr, value) {
+    $(groupId).querySelectorAll(".choice").forEach((b) => b.setAttribute("aria-checked", String(b.dataset[attr] === value)));
+  }
+  function update() {
+    choose("roles", "role", pick.role);
+    choose("homes", "home", pick.home);
+    $("home-step").classList.toggle("hidden", pick.role !== "tenant");
+    $("go").disabled = !pick.role || (pick.role === "tenant" && !pick.home);
+  }
+  $("roles").addEventListener("click", (e) => {
+    const b = e.target.closest(".choice"); if (!b) return;
+    pick.role = b.dataset.role;
+    if (pick.role !== "tenant") pick.home = null;
+    update();
+    if (pick.role === "tenant") $("home-step").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  $("homes").addEventListener("click", (e) => {
+    const b = e.target.closest(".choice"); if (!b) return;
+    pick.home = b.dataset.home; update();
+  });
+  // Arrow keys move between options, like standard radio buttons.
+  document.querySelectorAll('[role="radiogroup"]').forEach((g) => g.addEventListener("keydown", (e) => {
+    if (!["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft"].includes(e.key)) return;
+    const items = [...g.querySelectorAll(".choice")], i = items.indexOf(document.activeElement);
+    const next = items[(i + (e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : items.length - 1)) % items.length];
+    e.preventDefault(); next.focus(); next.click();
+  }));
+  $("go").addEventListener("click", () => {
+    localStorage.setItem(REG, JSON.stringify({ role: pick.role, home: pick.home, at: new Date().toISOString() }));
+    show({ ...pick });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+  $("change").addEventListener("click", () => { $("home").classList.add("hidden"); $("register").classList.remove("hidden"); update(); });
+
+  let thermoReady = false;
+  function show(r) {
+    pick = { role: r.role, home: r.home || null };
+    $("who").textContent = "Registered as " + ROLES[r.role] + (r.role === "tenant" && HOMES[r.home] ? " · " + HOMES[r.home] : "");
+    $("register").classList.add("hidden");
+    $("home").classList.remove("hidden");
+    if (!thermoReady) { thermoReady = true; startThermo(); }
+  }
+
+  // ---------- Thermometer ----------
   // NYC heat season is Oct 1 to May 31: 68°F from 6 AM to 10 PM (when it's under 55°F outside), 62°F overnight.
   const now = new Date(), m = now.getMonth() + 1, h = now.getHours();
   const minF = (m >= 10 || m <= 5) ? (h >= 22 || h < 6 ? 62 : 68) : null;
   document.getElementById("min").innerHTML = minF == null
     ? "No heat minimum right now. Heat season runs October 1 to May 31."
     : `Legal minimum right now: <b>${minF}°F</b>`;
-  const el = document.getElementById("thermo");
-  const probe = document.createElement("canvas");
-  const fallback = () => { el.style.height = "auto"; el.innerHTML = `<div class="fallback">68°</div>`; };
-  if (probe.getContext("webgl2") || probe.getContext("webgl")) {
-    import("./thermo3d.js").then((t) => {
-      t.mount(el, {}).set({ insideF: minF ?? 68, minF, status: "na",
-        minText: minF == null ? "" : `legal min<br>${minF}°F`,
-        ariaLabel: `3D thermometer${minF != null ? `, legal minimum right now ${minF}°F` : ""}` });
-    }).catch(fallback);
-  } else fallback();
+  function startThermo() {
+    const el = document.getElementById("thermo");
+    const probe = document.createElement("canvas");
+    const fallback = () => { el.style.height = "auto"; el.innerHTML = `<div class="fallback">68°</div>`; };
+    if (probe.getContext("webgl2") || probe.getContext("webgl")) {
+      import("./thermo3d.js").then((t) => {
+        t.mount(el, {}).set({ insideF: minF ?? 68, minF, status: "na",
+          minText: minF == null ? "" : `legal min<br>${minF}°F`,
+          ariaLabel: `3D thermometer${minF != null ? `, legal minimum right now ${minF}°F` : ""}` });
+      }).catch(fallback);
+    } else fallback();
+  }
+
+  // Registered before on this phone? Go straight to the home screen.
+  if (saved && ROLES[saved.role] && (saved.role !== "tenant" || HOMES[saved.home])) show(saved); else update();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 </body>

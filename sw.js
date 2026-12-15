@@ -1,5 +1,5 @@
 // Offline support: keep a copy of the app so it opens without signal.
-const CACHE = "68-v19";
+const CACHE = "68-v20";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./thermo3d.js", "./vendor/three.module.min.js"];
 
 self.addEventListener("install", (e) => {
