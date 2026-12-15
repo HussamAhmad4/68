@@ -1,4 +1,4 @@
--- 68 (formerly Heat Receipts): database setup for accounts (Phase 1).
+-- 68°: database setup for accounts (Phase 1).
 -- How to use: open your Supabase project, go to SQL Editor, paste this whole file, press Run.
 -- It is safe to run again: it only creates what is missing and replaces the functions and rules.
 --

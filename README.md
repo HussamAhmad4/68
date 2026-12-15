@@ -1,10 +1,10 @@
 # 68°
 
-Named for 68°F, the lowest temperature an NYC landlord can let an apartment drop to during the day in heat season when it is below 55°F outside. (Formerly Heat Receipts.)
+Named for 68°F, the lowest temperature an NYC landlord can let an apartment drop to during the day in heat season when it is below 55°F outside.
 
 Free, private proof that your NYC apartment is too cold.
 
-New York City logged about 250,000 heat complaints between July 2024 and June 2025, more than double the 2016 number ([City Limits](https://citylimits.org/no-heat-complaints-in-nyc-apartments-hit-new-highs-last-year-heres-how-to-get-help/)). To prove a violation, tenants are told to keep a handwritten log of temperatures and times. The official tool is still a [printable PDF](https://www.nyc.gov/assets/mayorspeu/downloads/pdf/heat-and-hot-water-log.pdf). Heat Receipts turns that paper form into an app that runs on your phone.
+New York City logged about 250,000 heat complaints between July 2024 and June 2025, more than double the 2016 number ([City Limits](https://citylimits.org/no-heat-complaints-in-nyc-apartments-hit-new-highs-last-year-heres-how-to-get-help/)). To prove a violation, tenants are told to keep a handwritten log of temperatures and times. The official tool is still a [printable PDF](https://www.nyc.gov/assets/mayorspeu/downloads/pdf/heat-and-hot-water-log.pdf). 68° turns that paper form into an app that runs on your phone.
 
 <table>
   <tr>
