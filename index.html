@@ -2,17 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' https://api.weather.gov https://api.open-meteo.com data: blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.weather.gov https://api.open-meteo.com data: blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f6f3ef">
-<title>Heat Receipts</title>
+<title>68°</title>
 <meta name="description" content="Free heat log for NYC renters. Log apartment temperatures with photos, see heat-law violations, and print a dated log for 311 or housing court.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Heat Receipts">
+<meta name="apple-mobile-web-app-title" content="68°">
 <style>
   :root {
     --bg: #f7f6f3; --card: #fff; --ink: #1d1d1f; --muted: #6b6b70;
@@ -290,6 +290,43 @@
   .reply-opt.on { border-color: var(--accent); background: #fff6f2; }
   footer { line-height: 1.6; }
   label.secondary { font-size: 1rem; color: var(--ink); margin: 0; }
+  /* Accounts and landlord dashboard */
+  .head-tools { display: flex; align-items: center; gap: 8px; flex: none; }
+  .head-tools .unit-toggle { margin: 8px 0 0; }
+  .acct-btn { margin-top: 8px; min-height: 40px; padding: 6px 14px; border-radius: 999px; background: #141217; color: #fff; font-weight: 650; font-size: .9rem; white-space: nowrap; }
+  .acct-btn.in { background: var(--grey-bg); color: var(--ink); width: 40px; padding: 0; }
+  #acct-sheet { z-index: 60; } #acct-backdrop { z-index: 55; }
+  .acct-form { display: grid; gap: 12px; margin-top: 12px; }
+  .acct-form .seg { display: flex; } .acct-form .seg button { flex: 1; min-height: 44px; }
+  .acct-msg { font-size: .9rem; padding: 10px 12px; border-radius: 12px; background: var(--grey-bg); }
+  .acct-msg.err { background: var(--red-bg); color: var(--red); } .acct-msg.ok { background: var(--green-bg); color: var(--green); }
+  .acct-msg:empty { display: none; }
+  .acct-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .acct-row:first-child { border-top: 0; }
+  .linkish { background: none; color: #c7361f; padding: 0; font-weight: 600; text-decoration: underline; min-height: 0; }
+  .ghost { background: var(--grey-bg); color: var(--ink); font-weight: 600; }
+  .check-row { display: flex; align-items: center; gap: 10px; font-size: 1rem; color: var(--ink); margin: 8px 0 0; }
+  .check-row input { width: 22px; height: 22px; flex: none; margin: 0; }
+  .sync-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--green); margin-right: 6px; }
+  .sync-dot.off { background: #c9c5be; }
+  html.ll-mode main#app, html.ll-mode .bottom-bar, html.ll-mode #sheet-backdrop { display: none !important; }
+  html:not(.ll-mode) #dash { display: none; }
+  .dash-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+  .dash-stats div { background: var(--card); border-radius: 16px; padding: 12px; box-shadow: 0 1px 2px rgba(20,18,23,.05), 0 8px 24px -16px rgba(20,18,23,.25); }
+  .dash-stats b { display: block; font-size: 1.6rem; letter-spacing: -0.03em; }
+  .dash-stats span { font-size: .78rem; color: var(--muted); font-weight: 600; }
+  .dash-stats .hot b { color: var(--red); }
+  .issue { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .issue:first-of-type { border-top: 0; }
+  .issue .who { font-weight: 700; } .issue .sub { font-size: .85rem; color: var(--muted); }
+  .bld { border: 1.5px solid var(--line); border-radius: 16px; padding: 14px; margin-top: 12px; }
+  .bld h3 { margin: 0; font-size: 1.05rem; } .bld .addr { color: var(--muted); font-size: .9rem; }
+  .code-box { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #fff6f2; border: 1.5px dashed #f0a080; border-radius: 14px; padding: 10px 12px; margin: 12px 0 4px; }
+  .code-box code { font-size: 1.35rem; font-weight: 800; letter-spacing: .18em; color: var(--accent); }
+  .tenant-row { display: flex; justify-content: space-between; align-items: center; width: 100%; background: none; color: var(--ink); text-align: left; padding: 10px 0; border-top: 1px solid var(--line); border-radius: 0; font-weight: 400; }
+  .tenant-row .n { font-weight: 650; } .tenant-row .c { font-size: .8rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--grey-bg); }
+  .tenant-row .c.bad { background: var(--red-bg); color: var(--red); }
+  .tenant-log { padding: 4px 0 8px; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   @media (min-width: 700px) { main { padding-top: 32px; } header h1 { font-size: 1.9rem; } }
   @media print { body { background: #fff; } }
@@ -297,11 +334,10 @@
 <script>if (location.hash.startsWith("#share=")) document.documentElement.classList.add("landlord");</script>
 </head>
 <body>
-<main>
+<main id="app">
   <header>
-    <div class="head-row"><h1><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg></span><span>Heat <em>Receipts</em></span></h1>
-    <div class="unit-toggle" role="group" aria-label="Temperature unit">
-      <button type="button" data-unit="F">°F</button><button type="button" data-unit="C">°C</button>
+    <div class="head-row"><h1><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg></span><span><em>68°</em></span></h1>
+    <div class="head-tools"><button type="button" class="acct-btn" id="acct-btn" hidden>Sign in</button>
     </div></div>
     <p>Free, private proof your apartment is too cold. Record its temperature, see when it breaks the city's heat rules, and print a dated log for 311, your landlord or housing court.</p>
   </header>
@@ -471,7 +507,7 @@
 
   <section class="card tenant-only install" id="install-card">
     <h2>Add to your home screen</h2>
-    <p class="hint" style="margin-top:-6px" id="install-text">Install Heat Receipts like an app. It opens instantly and works without signal.</p>
+    <p class="hint" style="margin-top:-6px" id="install-text">Install 68° like an app. It opens instantly and works without signal.</p>
     <button type="button" class="secondary" id="install-btn" hidden>Install app</button>
   </section>
 
@@ -526,7 +562,7 @@
   const $ = (id) => document.getElementById(id);
 
   // ---------- Units: everything is stored in °F (the law is written in °F); shown in the chosen unit ----------
-  let unit = localStorage.getItem("heat-receipts-unit") === "C" ? "C" : "F";
+  let unit = "F"; // Fahrenheit only (a thermometer photo in °C is still converted)
   const toU = (f) => (f == null || f === "" || Number.isNaN(f)) ? null : unit === "C" ? Math.round((f - 32) * 50 / 9) / 10 : f;
   const fromU = (v) => unit === "C" ? Math.round((v * 9 / 5 + 32) * 10) / 10 : v;
   const deg = (f) => `${toU(f)}°${unit}`;
@@ -559,7 +595,7 @@
     for (const k of ["created", "edited", "followupAt"]) if (r[k] && !Number.isNaN(new Date(r[k]).getTime())) out[k] = new Date(r[k]).toISOString();
     return out;
   }
-  function save() { if (readOnly) return; localStorage.setItem(KEY, JSON.stringify(readings)); }
+  function save() { if (readOnly) return; localStorage.setItem(KEY, JSON.stringify(readings)); window.dispatchEvent(new Event("heatlog:saved")); }
 
   // ---------- Photo storage (IndexedDB: photos are too big for localStorage) ----------
   const dbReady = new Promise((resolve, reject) => {
@@ -1128,6 +1164,7 @@
     if (!confirmDelete()) return;
     if (editingId === id) resetForm();
     readings = readings.filter((r) => r.id !== id);
+    window.dispatchEvent(new CustomEvent("heatlog:deleted", { detail: [id] }));
     delPhoto(id).catch(() => {});
     save(); render();
   });
@@ -1135,7 +1172,7 @@
 
   $("wipe").addEventListener("click", () => {
     const typed = prompt('This deletes every reading and photo on this device. Type DELETE to confirm.');
-    if (typed === "DELETE") { readings = []; clearPhotos().catch(() => {}); save(); render(); }
+    if (typed === "DELETE") { window.dispatchEvent(new CustomEvent("heatlog:deleted", { detail: readings.map((r) => r.id) })); readings = []; clearPhotos().catch(() => {}); save(); render(); }
   });
 
   // ---------- Profile ----------
@@ -1192,7 +1229,7 @@
     const blob = new Blob([[head.map(q).join(","), ...lines].join("\n")], { type: "text/csv" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "heat-receipts.csv";
+    a.download = "68-heat-log.csv";
     a.click();
     URL.revokeObjectURL(a.href);
   });
@@ -1384,7 +1421,7 @@
     const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `heat-receipts-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `68-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
     $("backup-status").textContent = `Backup saved with ${readings.length} readings.`;
@@ -1412,7 +1449,7 @@
       save(); render();
       $("backup-status").textContent = `Restored ${added} reading${added === 1 ? "" : "s"}. ${data.readings.length - added} were already here.`;
     } catch {
-      $("backup-status").textContent = "That file isn't a Heat Receipts backup.";
+      $("backup-status").textContent = "That file isn't a 68° backup.";
     }
     $("restore").value = "";
   });
@@ -1549,7 +1586,7 @@
       for (const k of ["name", "addr", "landlord"]) if (data.p && typeof data.p[k] === "string") profile[k] = data.p[k].slice(0, 120); // shown only; never saved
       $("ll-addr").textContent = profile.addr || "this apartment";
       $("ll-meta").textContent = [profile.name && "From " + profile.name, profile.landlord && "To " + profile.landlord, "Shared " + fmt(data.at)].filter(Boolean).join(" · ");
-      document.title = "Heat log" + (profile.addr ? " · " + profile.addr : "") + " · Heat Receipts";
+      document.title = "Heat log" + (profile.addr ? " · " + profile.addr : "") + " · 68°";
       render(); updateReply();
     }).catch(() => { $("ll-addr").textContent = "(this link is broken or incomplete)"; render(); });
   } else {
@@ -1559,8 +1596,22 @@
   }
 
   // Exposed for testing in the browser console.
-  window.__heatLog = { checkHeat };
+  window.__heatLog = { checkHeat, fmt, deg, esc, issueText, toast, cleanReading,
+    getReadings: () => readings.slice(),
+    // Add readings saved from another device (account sync). Keeps this device's copy when both exist.
+    mergeRemote(list) {
+      if (readOnly) return 0;
+      const have = new Set(readings.map((r) => r.id));
+      const add = list.map(cleanReading).filter((r) => r && !have.has(r.id)).map((r) => ({ ...r, photo: false }));
+      if (!add.length) return 0;
+      readings = readings.concat(add).sort((a, b) => new Date(b.when) - new Date(a.when));
+      localStorage.setItem(KEY, JSON.stringify(readings)); render();
+      return add.length;
+    } };
 })();
 </script>
+<script src="vendor/supabase.js"></script>
+<script src="config.js"></script>
+<script src="account.js"></script>
 </body>
 </html>
